@@ -1,0 +1,1 @@
+import{G as o,p as t,q as n,n as a}from"./index-CoR7GGsD.js";function l(r={}){const{user:e}=o(),{enabled:s=!0,...u}=r;return t({queryKey:[...n.profile,(e==null?void 0:e.id)??"guest"],queryFn:()=>a.getProfile(),enabled:!!e&&s,...u})}export{l as u};
