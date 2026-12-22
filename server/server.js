@@ -3,6 +3,7 @@ import cors from 'cors';
 import { fileURLToPath } from 'url';
 import path from 'path';
 import fs from 'fs';
+import { randomUUID } from 'crypto';
 import yaml from 'yaml';
 import swaggerUi from 'swagger-ui-express';
 import jsonServer from 'json-server';
@@ -15,17 +16,20 @@ import {
   createNotification,
   buildDefaultCourseDetail,
 } from './helpers.js';
+import * as teaching from '../src/lib/api/services/teaching.js';
 import * as learning from '../src/lib/api/services/learning.js';
 import { recommendCourses } from '../src/features/recommend/utils/recommendCourses.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = 3001;
 const CART_MAX = 3;
+const UPLOADS_DIR = path.join(__dirname, 'uploads');
 const INQUIRIES_FILE = path.join(__dirname, 'inquiries.local.jsonl');
 
 const app = express();
 app.use(cors());
-app.use(express.json());
+// 課程封面以 data URL 隨課程資料送出，需要比預設 100 KB 更大的上限
+app.use(express.json({ limit: '2mb' }));
 
 const swaggerPath = path.join(__dirname, 'swagger.yaml');
 const swaggerDocument = yaml.parse(fs.readFileSync(swaggerPath, 'utf8'));
@@ -489,7 +493,7 @@ app.get('/api/courses/:id', (req, res) => {
   }
 
   const detail = db.get('courseDetails').find({ courseId: id }).value();
-  const merged = mergeCourseWithDetail(course, detail);
+  const merged = teaching.withCourseUnits(mergeCourseWithDetail(course, detail), course);
   res.json({
     ...merged,
     reviews: [...learning.getCourseReviews(store, id), ...merged.reviews],
@@ -522,7 +526,7 @@ app.get('/api/courses', (req, res) => {
         course.dept.toLowerCase().includes(keyword)
     );
   }
-  res.json(courses);
+  res.json(courses.map(teaching.hideUnits));
 });
 
 // --- Learning ---
@@ -540,6 +544,9 @@ app.get('/api/learning/:courseId/discussions', handle((user, req) =>
 
 app.post('/api/learning/:courseId/discussions', handle((user, req) =>
   learning.createDiscussion(store, user, req.params.courseId, req.body), 201));
+
+app.post('/api/learning/:courseId/discussions/:discussionId/replies', handle((user, req) =>
+  learning.addReply(store, user, req.params.courseId, req.params.discussionId, req.body), 201));
 
 // --- Notifications ---
 app.get('/api/notifications', (req, res) => {
@@ -614,79 +621,38 @@ app.get('/api/teacher/courses', (req, res) => {
   res.json(courses.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)));
 });
 
-app.post('/api/teacher/courses', (req, res) => {
-  const user = requireRole(req, res, ['teacher']);
-  if (!user) return;
-  const { title, tag, level, dept, price, courseType, description } = req.body;
-  if (!title) return res.status(400).json({ message: '請提供課程標題' });
+app.post('/api/teacher/courses', handle((user, req) =>
+  teaching.createCourse(store, user, req.body), 201));
 
-  const courses = db.get('courses').value();
-  const newCourse = {
-    id: courses.length ? Math.max(...courses.map((c) => c.id)) + 1 : 1,
-    title,
-    image: '/images/courses/hot-1.png',
-    tag: tag || '生活',
-    level: level || 'A2',
-    author: user.name,
-    dept: dept || '生活英文',
-    price: Number(price) || 0,
-    students: 0,
-    isHot: false,
-    createdAt: new Date().toISOString(),
-    courseType: courseType || '影音課',
-    teacherId: user.id,
-    status: 'draft',
-    description: description || '',
-  };
-  db.get('courses').push(newCourse).write();
-  res.status(201).json(newCourse);
-});
+app.patch('/api/teacher/courses/:id', handle((user, req) =>
+  teaching.updateCourse(store, user, req.params.id, req.body)));
 
-app.patch('/api/teacher/courses/:id', (req, res) => {
-  const user = requireRole(req, res, ['teacher']);
-  if (!user) return;
-  const course = db
-    .get('courses')
-    .find({ id: Number(req.params.id), teacherId: user.id })
-    .value();
-  if (!course) return res.status(404).json({ message: '找不到課程' });
-  if (course.status === 'published') {
-    return res.status(400).json({ message: '已上架課程無法直接編輯，請聯繫管理員' });
+app.post('/api/teacher/courses/:id/submit', handle((user, req) =>
+  teaching.submitCourse(store, user, req.params.id)));
+
+app.get('/api/teacher/courses/:id/reviews', handle((user, req) =>
+  teaching.getReviewSummary(store, user, req.params.id)));
+
+const VIDEO_EXTENSIONS = { 'video/mp4': 'mp4', 'video/webm': 'webm' };
+
+app.post(
+  '/api/media',
+  (req, res, next) => {
+    if (requireRole(req, res, ['teacher'])) next();
+  },
+  express.raw({ type: Object.keys(VIDEO_EXTENSIONS), limit: '200mb' }),
+  (req, res) => {
+    if (!Buffer.isBuffer(req.body) || !req.body.length) {
+      return res.status(400).json({ message: '格式錯誤，請上傳 MP4 或 WebM 影片' });
+    }
+    const name = `${randomUUID()}.${VIDEO_EXTENSIONS[req.headers['content-type']]}`;
+    fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+    fs.writeFileSync(path.join(UPLOADS_DIR, name), req.body);
+    res.status(201).json({ url: `/api/media/${name}` });
   }
+);
 
-  const allowed = ['title', 'tag', 'level', 'dept', 'price', 'courseType', 'description', 'image'];
-  const updates = {};
-  allowed.forEach((key) => {
-    if (req.body[key] !== undefined) updates[key] = req.body[key];
-  });
-  db.get('courses').find({ id: course.id }).assign(updates).write();
-  res.json({ ...course, ...updates });
-});
-
-app.post('/api/teacher/courses/:id/submit', (req, res) => {
-  const user = requireRole(req, res, ['teacher']);
-  if (!user) return;
-  const course = db
-    .get('courses')
-    .find({ id: Number(req.params.id), teacherId: user.id })
-    .value();
-  if (!course) return res.status(404).json({ message: '找不到課程' });
-  if (!['draft', 'rejected'].includes(course.status)) {
-    return res.status(400).json({ message: '此課程狀態無法提交審核' });
-  }
-
-  db.get('courses').find({ id: course.id }).assign({ status: 'pending_review' }).write();
-  const admins = db.get('users').filter({ role: 'admin' }).value();
-  admins.forEach((admin) => {
-    createNotification(db, {
-      userId: admin.id,
-      type: 'course_pending',
-      title: '新課程待審核',
-      message: `${user.name} 提交了「${course.title}」待審核。`,
-    });
-  });
-  res.json({ ...course, status: 'pending_review' });
-});
+app.use('/api/media', express.static(UPLOADS_DIR));
 
 app.get('/api/teacher/courses/:id/students', (req, res) => {
   const user = requireRole(req, res, ['teacher']);

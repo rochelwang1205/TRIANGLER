@@ -176,6 +176,8 @@
     overflow-wrap: anywhere;
   }
 
+  &__reply { margin-top: 0.75rem; }
+
   &__replies {
     margin-top: 1rem;
     padding-left: 1rem;
@@ -218,6 +220,14 @@
     padding-left: 1.25rem;
     font-size: 0.9rem;
     color: #444;
+  }
+
+  &--reply {
+    margin: 1rem 0 0;
+    padding: 1rem 0 0;
+    border: none;
+    border-top: 1px solid #D6D1E8;
+    border-radius: 0;
   }
 
   &__agree {

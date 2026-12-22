@@ -51,3 +51,11 @@ export function useTeacherCourseStudents(courseId, options = {}) {
     ...options,
   });
 }
+
+export function useTeacherCourseReviews(courseId, options = {}) {
+  return useQuery({
+    queryKey: queryKeys.teacher.reviews(courseId),
+    queryFn: () => api.getTeacherCourseReviews(courseId),
+    ...options,
+  });
+}

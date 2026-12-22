@@ -27,6 +27,7 @@ const CourseDetail = lazy(() => import('@/features/courses/pages/CourseDetail'))
 const Profile = lazy(() => import('@/features/profile/pages/Profile'));
 const TeacherDashboard = lazy(() => import('@/features/teacher/pages/TeacherDashboard'));
 const CourseEditor = lazy(() => import('@/features/teacher/pages/CourseEditor'));
+const CourseReviews = lazy(() => import('@/features/teacher/pages/CourseReviews'));
 const CourseStudents = lazy(() => import('@/features/teacher/pages/CourseStudents'));
 const AdminDashboard = lazy(() => import('@/features/admin/pages/AdminDashboard'));
 const CourseReview = lazy(() => import('@/features/admin/pages/CourseReview'));
@@ -65,6 +66,11 @@ function App() {
               <Route path="/teacher/courses/:id/students" element={
                 <ProtectedRoute allowedRoles={[ROLES.TEACHER]}>
                   <CourseStudents />
+                </ProtectedRoute>
+              } />
+              <Route path="/teacher/courses/:id/reviews" element={
+                <ProtectedRoute allowedRoles={[ROLES.TEACHER]}>
+                  <CourseReviews />
                 </ProtectedRoute>
               } />
               <Route path="/admin" element={

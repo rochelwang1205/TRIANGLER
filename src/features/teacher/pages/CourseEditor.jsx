@@ -8,6 +8,10 @@ import {
   useSubmitTeacherCourse,
 } from '@/features/teacher/api/useTeacherCourses';
 import { COURSE_STATUS_LABELS } from '@/features/courses/constants/courseStatus';
+import { IS_STATIC } from '@/lib/api/api';
+import ChapterFields from '../components/ChapterFields';
+import CoverField from '../components/CoverField';
+import VideoField from '../components/VideoField';
 
 const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 const TAGS = ['商務', '檢定', '生活', '旅遊', '學術', '簡報'];
@@ -35,8 +39,15 @@ export default function CourseEditor() {
     price: '',
     courseType: '影音課',
     description: '',
+    image: '/images/courses/hot-1.png',
+    previewVideo: null,
+    units: [],
   });
   const [error, setError] = useState(null);
+  const [saved, setSaved] = useState(false);
+  const [uploads, setUploads] = useState(0);
+  const isBusy = uploads > 0 || createCourse.isPending || updateCourse.isPending;
+  const canEdit = isNew || (existing && existing.status !== 'published');
 
   useEffect(() => {
     if (existing) {
@@ -48,9 +59,13 @@ export default function CourseEditor() {
         price: String(existing.price),
         courseType: existing.courseType,
         description: existing.description || '',
+        image: existing.image,
+        previewVideo: existing.previewVideo ?? null,
+        units: existing.units ?? [],
       });
     }
-  }, [existing]);
+    // 只在換課程時載入，避免背景更新資料時蓋掉還沒儲存的內容
+  }, [existing?.id]);
 
   if (!isTeacher) {
     return (
@@ -60,9 +75,12 @@ export default function CourseEditor() {
     );
   }
 
-  const handleChange = (e) => {
-    setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+  const update = (changes) => {
+    setSaved(false);
+    setForm((prev) => ({ ...prev, ...changes }));
   };
+  const handleChange = (e) => update({ [e.target.name]: e.target.value });
+  const handleBusy = (change) => setUploads((count) => count + change);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -70,11 +88,11 @@ export default function CourseEditor() {
     try {
       if (isNew) {
         const created = await createCourse.mutateAsync(form);
-        navigate(`/teacher/courses/${created.id}/edit`);
+        navigate(`/teacher/courses/${created.id}/edit`, { replace: true });
       } else {
         await updateCourse.mutateAsync({ id: Number(id), data: form });
-        alert('課程已更新');
       }
+      setSaved(true);
     } catch (err) {
       setError(err.message);
     }
@@ -84,9 +102,9 @@ export default function CourseEditor() {
     if (!window.confirm('確定提交此課程進行審核？')) return;
     setError(null);
     try {
+      await updateCourse.mutateAsync({ id: Number(id), data: form });
       await submitCourse.mutateAsync(Number(id));
-      alert('已提交審核，請等待管理員回覆。');
-      navigate('/teacher');
+      navigate('/teacher', { state: { message: '已送出申請，請等待管理員審核。' } });
     } catch (err) {
       setError(err.message);
     }
@@ -107,7 +125,9 @@ export default function CourseEditor() {
           </p>
         )}
 
-        <form className="course-editor" onSubmit={handleSubmit}>
+        {!canEdit && existing && <p>已上架課程無法直接編輯，請聯繫管理員。</p>}
+
+        {canEdit && <form className="course-editor" onSubmit={handleSubmit}>
           <div className="course-editor__field">
             <label htmlFor="title">課程標題 *</label>
             <input id="title" name="title" value={form.title} onChange={handleChange} required />
@@ -153,17 +173,39 @@ export default function CourseEditor() {
             <textarea id="description" name="description" rows={4} value={form.description} onChange={handleChange} />
           </div>
 
-          {error && <p className="auth-error">{error}</p>}
+          <CoverField image={form.image} onChange={(image) => update({ image })} />
+          {IS_STATIC && (
+            <p className="course-editor__hint">
+              這是示範網站，影片只會存在這台裝置的瀏覽器，其他裝置看不到。
+            </p>
+          )}
+          <VideoField
+            label="預覽影片"
+            url={form.previewVideo}
+            onChange={({ video }) => update({ previewVideo: video })}
+            onBusy={handleBusy}
+          />
+          <ChapterFields
+            units={form.units}
+            onChange={(change) => {
+              setSaved(false);
+              setForm((prev) => ({ ...prev, units: change(prev.units) }));
+            }}
+            onBusy={handleBusy}
+          />
+
+          {error && <p className="inquiry-form__error" role="alert">{error}</p>}
+          {saved && <p className="settings-message" role="status">已儲存變更</p>}
 
           <div className="course-editor__actions">
-            <button type="submit" className="btn-primary" disabled={createCourse.isPending || updateCourse.isPending}>
+            <button type="submit" className="btn-primary" disabled={isBusy}>
               {isNew ? '建立課程' : '儲存變更'}
             </button>
             {canSubmit && (
               <button
                 type="button"
                 className="btn-yellow"
-                disabled={submitCourse.isPending}
+                disabled={isBusy || submitCourse.isPending}
                 onClick={handleSubmitReview}
               >
                 提交審核
@@ -171,7 +213,7 @@ export default function CourseEditor() {
             )}
             <Link to="/teacher" className="btn-outline">取消</Link>
           </div>
-        </form>
+        </form>}
       </div>
     </main>
   );

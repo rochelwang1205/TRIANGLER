@@ -1,5 +1,7 @@
 import { recommendCourses } from '@/features/recommend/utils/recommendCourses';
+import { saveLocalMedia } from '@/lib/media/localMedia';
 import * as learning from './services/learning';
+import * as teaching from './services/teaching';
 
 const USERS_KEY = 'triangle_mock_users';
 const PROFILES_KEY = 'triangle_profiles';
@@ -363,7 +365,7 @@ export const staticApi = {
   async getCourses(params = {}) {
     const db = await loadDb();
     const courses = getMutableCourses(db);
-    return filterCourses(courses, params);
+    return filterCourses(courses, params).map(teaching.hideUnits);
   },
 
   async getCourse(id) {
@@ -378,7 +380,7 @@ export const staticApi = {
       throw new Error('找不到課程');
     }
     const detail = db.courseDetails?.find((item) => item.courseId === Number(id));
-    const merged = mergeCourseWithDetail(course, detail);
+    const merged = teaching.withCourseUnits(mergeCourseWithDetail(course, detail), course);
     const userReviews = learning.getCourseReviews(await getStore(), id);
     return { ...merged, reviews: [...userReviews, ...merged.reviews] };
   },
@@ -695,6 +697,10 @@ export const staticApi = {
     return learning.createDiscussion(await getStore(), getCurrentUser(), courseId, data);
   },
 
+  async addReply(courseId, discussionId, data) {
+    return learning.addReply(await getStore(), getCurrentUser(), courseId, discussionId, data);
+  },
+
   async getNotifications() {
     const user = requireUser();
     const db = await loadDb();
@@ -778,74 +784,23 @@ export const staticApi = {
   },
 
   async createTeacherCourse(data) {
-    const user = requireUser();
-    if (user.role !== 'teacher') throw new Error('權限不足');
-    const db = await loadDb();
-    const courses = getMutableCourses(db);
-    const newCourse = {
-      id: courses.length ? Math.max(...courses.map((c) => c.id)) + 1 : 1,
-      title: data.title,
-      image: '/images/courses/hot-1.png',
-      tag: data.tag || '生活',
-      level: data.level || 'A2',
-      author: user.name,
-      dept: data.dept || '生活英文',
-      price: Number(data.price) || 0,
-      students: 0,
-      isHot: false,
-      createdAt: new Date().toISOString(),
-      courseType: data.courseType || '影音課',
-      teacherId: user.id,
-      status: 'draft',
-      description: data.description || '',
-    };
-    courses.push(newCourse);
-    saveCourses(courses);
-    return newCourse;
+    return teaching.createCourse(await getStore(), getCurrentUser(), data);
   },
 
   async updateTeacherCourse(id, data) {
-    const user = requireUser();
-    if (user.role !== 'teacher') throw new Error('權限不足');
-    const db = await loadDb();
-    const courses = getMutableCourses(db);
-    const index = courses.findIndex((c) => c.id === Number(id) && c.teacherId === user.id);
-    if (index === -1) throw new Error('找不到課程');
-    if (courses[index].status === 'published') throw new Error('已上架課程無法直接編輯');
-
-    const allowed = ['title', 'tag', 'level', 'dept', 'price', 'courseType', 'description', 'image'];
-    allowed.forEach((key) => {
-      if (data[key] !== undefined) courses[index] = { ...courses[index], [key]: data[key] };
-    });
-    saveCourses(courses);
-    return courses[index];
+    return teaching.updateCourse(await getStore(), getCurrentUser(), id, data);
   },
 
   async submitTeacherCourse(id) {
-    const user = requireUser();
-    if (user.role !== 'teacher') throw new Error('權限不足');
-    const db = await loadDb();
-    const courses = getMutableCourses(db);
-    const index = courses.findIndex((c) => c.id === Number(id) && c.teacherId === user.id);
-    if (index === -1) throw new Error('找不到課程');
-    if (!['draft', 'rejected'].includes(courses[index].status)) {
-      throw new Error('此課程狀態無法提交審核');
-    }
-    courses[index] = { ...courses[index], status: 'pending_review' };
-    saveCourses(courses);
+    return teaching.submitCourse(await getStore(), getCurrentUser(), id);
+  },
 
-    const notifications = getNotifications(db);
-    const users = getUsers(db);
-    users.filter((u) => u.role === 'admin').forEach((admin) => {
-      addNotification(notifications, {
-        userId: admin.id,
-        type: 'course_pending',
-        title: '新課程待審核',
-        message: `${user.name} 提交了「${courses[index].title}」待審核。`,
-      });
-    });
-    saveNotifications(notifications);
-    return courses[index];
+  async getTeacherCourseReviews(id) {
+    return teaching.getReviewSummary(await getStore(), getCurrentUser(), id);
+  },
+
+  async uploadVideo(file) {
+    return { url: await saveLocalMedia(file) };
   },
 
   async getTeacherCourseStudents(id) {

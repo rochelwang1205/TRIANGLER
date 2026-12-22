@@ -173,6 +173,13 @@ export const serverApi = {
     });
   },
 
+  addReply(courseId, discussionId, data) {
+    return request(`/learning/${courseId}/discussions/${discussionId}/replies`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
   getNotifications() {
     return request('/notifications');
   },
@@ -219,6 +226,18 @@ export const serverApi = {
 
   submitTeacherCourse(id) {
     return request(`/teacher/courses/${id}/submit`, { method: 'POST' });
+  },
+
+  getTeacherCourseReviews(id) {
+    return request(`/teacher/courses/${id}/reviews`);
+  },
+
+  uploadVideo(file) {
+    return request('/media', {
+      method: 'POST',
+      headers: { 'Content-Type': file.type },
+      body: file,
+    });
   },
 
   getTeacherCourseStudents(id) {

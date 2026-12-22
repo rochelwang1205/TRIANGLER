@@ -189,3 +189,38 @@ export function createDiscussion(store, user, courseId, { lessonId, text, agreed
   }
   return discussion;
 }
+
+export function addReply(store, user, courseId, discussionId, { text }) {
+  const { course } = getAccess(store, user, courseId);
+  const discussions = store.list('discussions');
+  const discussion = discussions.find(
+    (item) => item.id === Number(discussionId) && item.courseId === course.id
+  );
+  if (!discussion) throw fail(404, '找不到留言');
+
+  const reply = {
+    id: nextId(discussion.replies),
+    userId: user.id,
+    name: user.name,
+    role: user.role ?? 'student',
+    text: cleanText(text, '回覆內容', 1000),
+    createdAt: timestamp(),
+  };
+  const updated = { ...discussion, replies: [...discussion.replies, reply] };
+  store.save(
+    'discussions',
+    discussions.map((item) => (item.id === discussion.id ? updated : item))
+  );
+
+  new Set([discussion.userId, course.teacherId]).forEach((userId) => {
+    if (userId === user.id) return;
+    notify(store, {
+      userId,
+      type: 'course_reply',
+      title: '新的回覆',
+      message: `${user.name} 在「${course.title}」回覆：${reply.text.slice(0, 60)}`,
+      link: `/learn/${course.id}?lesson=${discussion.lessonId}#discussion`,
+    });
+  });
+  return updated;
+}

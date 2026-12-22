@@ -11,6 +11,7 @@ import { useAuth } from '@/features/auth/context/AuthContext';
 import CourseCard from '../components/CourseCard';
 import SearchFilter from '../components/SearchFilter';
 import AuthLoginModal from '@/features/auth/components/AuthLoginModal';
+import VideoPlayer from '@/components/VideoPlayer';
 import LoadingScreen from '@/components/LoadingScreen';
 
 export default function CourseDetail() {
@@ -150,6 +151,15 @@ export default function CourseDetail() {
             {descriptionParagraphs.map((p, i) => <p key={i}>{p}</p>)}
           </div>
         </section>
+
+        {course.previewVideo && (
+          <section className="course-section">
+            <h2>課程預覽</h2>
+            <div className="lesson-player course-preview">
+              <VideoPlayer url={course.previewVideo} label={`${course.title} 預覽影片`} />
+            </div>
+          </section>
+        )}
 
         <section className="course-section">
           <h2>單元</h2>

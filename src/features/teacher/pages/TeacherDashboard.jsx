@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import { useProfile } from '@/features/profile/api/useProfile';
 import {
@@ -13,6 +13,7 @@ import { ListSkeleton } from '@/components/Skeleton';
 
 export default function TeacherDashboard() {
   const navigate = useNavigate();
+  const { state } = useLocation();
   const { isLoggedIn, isTeacher, logout } = useAuth();
   const [showLogin, setShowLogin] = useState(false);
   const { data: profile } = useProfile({ enabled: isLoggedIn && isTeacher });
@@ -80,6 +81,8 @@ export default function TeacherDashboard() {
             onLogout={handleLogout}
           />
         )}
+
+        {state?.message && <p className="settings-message" role="status">{state.message}</p>}
 
         <section className="profile-section">
           <div className="profile-section__head">
