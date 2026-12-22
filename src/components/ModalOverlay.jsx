@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 
-export default function ModalOverlay({ show, onClose, children, size = 'md' }) {
+export default function ModalOverlay({ show, onClose, children, size = 'md', label }) {
   useEffect(() => {
     if (!show) return undefined;
     const handleKeyDown = (e) => {
@@ -18,7 +18,7 @@ export default function ModalOverlay({ show, onClose, children, size = 'md' }) {
 
   return (
     <div className="modal-overlay" onClick={handleBackdropClick} role="presentation">
-      <div className={`modal-box modal-box--${size}`} role="dialog" aria-modal="true">
+      <div className={`modal-box modal-box--${size}`} role="dialog" aria-modal="true" aria-label={label}>
         {children}
       </div>
     </div>

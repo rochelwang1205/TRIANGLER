@@ -39,6 +39,10 @@ export const serverApi = {
     return request('/faqCategories');
   },
 
+  submitInquiry(data) {
+    return request('/inquiries', { method: 'POST', body: JSON.stringify(data) });
+  },
+
   getQuizQuestions() {
     return request('/quizQuestions');
   },

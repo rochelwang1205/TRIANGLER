@@ -500,6 +500,45 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /inquiries:
+    post:
+      tags: [FAQ]
+      summary: 送出客服來信
+      operationId: createInquiry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, message]
+              properties:
+                name:
+                  type: string
+                  maxLength: 50
+                email:
+                  type: string
+                  format: email
+                message:
+                  type: string
+                  maxLength: 1000
+      responses:
+        '201':
+          description: 已收到
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  delivered:
+                    type: boolean
+        '400':
+          description: 欄位缺漏或格式錯誤
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /quizQuestions:
     get:
       tags: [Recommend]
