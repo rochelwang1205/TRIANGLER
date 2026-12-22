@@ -105,6 +105,7 @@ async function run() {
         account,
         password: 'TriangleDemo2026',
         confirmPassword: 'TriangleDemo2026',
+        birthday: '2000-01-31',
       }),
     });
     assert(reg.ok && reg.data.token, 'register failed');

@@ -8,14 +8,13 @@ import yaml from 'yaml';
 import swaggerUi from 'swagger-ui-express';
 import jsonServer from 'json-server';
 import {
-  createDefaultProfile,
   generateOrderId,
   mergeCourseWithDetail,
-  buildProfileResponse,
   computeAdminStats,
   buildDefaultCourseDetail,
 } from './helpers.js';
 import { isLive } from '../src/lib/api/services/common.js';
+import * as auth from '../src/lib/api/services/auth.js';
 import * as platform from '../src/lib/api/services/platform.js';
 import * as teaching from '../src/lib/api/services/teaching.js';
 import * as learning from '../src/lib/api/services/learning.js';
@@ -26,6 +25,8 @@ const PORT = 3001;
 const CART_MAX = 3;
 const UPLOADS_DIR = path.join(__dirname, 'uploads');
 const INQUIRIES_FILE = path.join(__dirname, 'inquiries.local.jsonl');
+const MAILS_FILE = path.join(__dirname, 'mails.local.jsonl');
+const APP_URL = process.env.APP_URL ?? 'http://localhost:3000/TRIANGLER';
 
 const app = express();
 app.use(cors());
@@ -79,9 +80,14 @@ function requireRole(req, res, roles) {
 }
 
 // 給 src/lib/api/services 使用的資料存取，與靜態模式共用同一套規則
+// 重設密碼的 token 只放在記憶體，不寫進會公開的 db.json
+const privateData = { passwordResets: [] };
 const store = {
-  list: (name) => db.get(name).value() ?? [],
-  save: (name, items) => db.set(name, items).write(),
+  list: (name) => privateData[name] ?? db.get(name).value() ?? [],
+  save: (name, items) => {
+    if (name in privateData) privateData[name] = items;
+    else db.set(name, items).write();
+  },
   getProfile: (userId) => getUserProfile(userId),
   saveProfile: (profile) =>
     db.get('userProfiles').find({ userId: profile.userId }).assign(profile).write(),
@@ -132,7 +138,7 @@ function getUserProfile(userId) {
   if (!profile) {
     const user = db.get('users').find({ id: userId }).value();
     if (!user) return null;
-    profile = createDefaultProfile(userId, user.account);
+    profile = auth.createDefaultProfile(userId, user.account);
     db.get('userProfiles').push(profile).write();
   }
   return profile;
@@ -170,81 +176,23 @@ function addMyCourse(userId, course) {
   db.get('userProfiles').find({ userId }).assign({ myCourses, achievements }).write();
 }
 
-app.post('/api/auth/login', (req, res) => {
-  const { account, password } = req.body;
-  if (!account || !password) {
-    return res.status(400).json({ message: '請提供帳號與密碼' });
-  }
+app.post('/api/auth/login', handle((user, req) => auth.login(store, req.body)));
 
-  const user = db.get('users').find({ account, password }).value();
-  if (!user) {
-    return res.status(401).json({ message: '帳號或密碼錯誤' });
-  }
+app.post('/api/auth/register', handle((user, req) => auth.register(store, req.body), 201));
 
-  getUserProfile(user.id);
-  res.json({
-    token: `mock-jwt-token-${user.id}`,
-    user: {
-      id: user.id,
-      account: user.account,
-      name: user.name,
-      role: user.role ?? 'student',
-    },
-  });
-});
+app.post('/api/auth/social', handle((user, req) => auth.socialLogin(store, req.body.provider)));
 
-app.post('/api/auth/register', (req, res) => {
-  const { account, password, confirmPassword } = req.body;
+// 沒有串接寄信服務：信件寫入不進版控的檔案，並顯示在終端機
+app.post('/api/auth/forgot-password', handle((user, req) => {
+  const { token, email, maskedEmail, minutes } = auth.requestPasswordReset(store, req.body.account);
+  const link = `${APP_URL}/reset-password?token=${token}`;
+  const mail = { to: email, subject: '重設您的 Triangle 密碼', link };
+  fs.appendFileSync(MAILS_FILE, `${JSON.stringify(mail)}\n`);
+  console.log(`[重設密碼信] ${email} ${link}`);
+  return { email: maskedEmail, minutes };
+}));
 
-  if (!account || !password || !confirmPassword) {
-    return res.status(400).json({ message: '請填寫完整註冊資訊' });
-  }
-  if (password !== confirmPassword) {
-    return res.status(400).json({ message: '兩次密碼不一致' });
-  }
-  if (db.get('users').find({ account }).value()) {
-    return res.status(409).json({ message: '帳號已存在' });
-  }
-
-  const users = db.get('users').value();
-  const newUser = {
-    id: users.length ? Math.max(...users.map((item) => item.id)) + 1 : 1,
-    account,
-    password,
-    name: account,
-    role: 'student',
-  };
-
-  db.get('users').push(newUser).write();
-  db.get('userProfiles').push(createDefaultProfile(newUser.id, account)).write();
-
-  res.status(201).json({
-    token: `mock-jwt-token-${newUser.id}`,
-    user: {
-      id: newUser.id,
-      account: newUser.account,
-      name: newUser.name,
-      role: newUser.role,
-    },
-  });
-});
-
-app.post('/api/auth/reset-password', (req, res) => {
-  const { account, password, confirmPassword } = req.body;
-
-  if (!account || !password || !confirmPassword) {
-    return res.status(400).json({ message: '請填寫完整資訊' });
-  }
-  if (password !== confirmPassword) {
-    return res.status(400).json({ message: '兩次密碼不一致' });
-  }
-  if (!db.get('users').find({ account }).value()) {
-    return res.status(404).json({ message: '找不到使用者' });
-  }
-
-  db.get('users').find({ account }).assign({ password }).write();
-  res.json({ message: '密碼重設成功' });
-});
+app.post('/api/auth/reset-password', handle((user, req) => auth.resetPassword(store, req.body)));
 
 app.post('/api/recommend', (req, res) => {
   const { answers } = req.body;
@@ -327,7 +275,7 @@ app.get('/api/profile', (req, res) => {
     return res.status(404).json({ message: '找不到個人資料' });
   }
 
-  res.json(buildProfileResponse(user, profile, getUserOrders(userId)));
+  res.json(auth.buildProfileResponse(user, profile, getUserOrders(userId)));
 });
 
 app.post('/api/likeGoods', (req, res) => {
@@ -588,21 +536,10 @@ app.patch('/api/notifications/read-all', (req, res) => {
 });
 
 // --- Settings ---
-app.patch('/api/settings/profile', (req, res) => {
-  const userId = requireAuth(req, res);
-  if (!userId) return;
-  const { name, email } = req.body;
-  const user = db.get('users').find({ id: userId }).value();
-  const profile = getUserProfile(userId);
-  if (!user || !profile) return res.status(404).json({ message: '找不到使用者' });
-
-  if (name) db.get('users').find({ id: userId }).assign({ name }).write();
-  if (email) db.get('userProfiles').find({ userId }).assign({ email }).write();
-
-  const updatedUser = db.get('users').find({ id: userId }).value();
-  const updatedProfile = getUserProfile(userId);
-  res.json(buildProfileResponse(updatedUser, updatedProfile, getUserOrders(userId)));
-});
+app.patch('/api/settings/profile', handle((user, req) => {
+  auth.updateProfile(store, user, req.body);
+  return auth.buildProfileResponse(getUser(req), getUserProfile(user.id), getUserOrders(user.id));
+}));
 
 app.patch('/api/settings/password', (req, res) => {
   const userId = requireAuth(req, res);
@@ -808,7 +745,9 @@ app.delete('/api/admin/ads/:id', handle((user, req) =>
 
 // 這些資料只能經由上面的路由存取，不開放 json-server 的預設讀寫
 app.use(
-  ['reviews', 'discussions', 'announcements', 'paymentMethods', 'tags'].map((name) => `/api/${name}`),
+  ['users', 'userProfiles', 'reviews', 'discussions', 'announcements', 'paymentMethods', 'tags'].map(
+    (name) => `/api/${name}`
+  ),
   (req, res) => res.status(404).json({ message: '找不到資源' })
 );
 

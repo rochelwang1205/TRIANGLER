@@ -1,6 +1,7 @@
 import { recommendCourses } from '@/features/recommend/utils/recommendCourses';
 import { saveLocalMedia } from '@/lib/media/localMedia';
 import { isLive } from './services/common';
+import * as auth from './services/auth';
 import * as learning from './services/learning';
 import * as platform from './services/platform';
 import * as teaching from './services/teaching';
@@ -22,21 +23,6 @@ async function loadDb() {
   if (!response.ok) throw new Error('無法載入靜態資料');
   dbCache = await response.json();
   return dbCache;
-}
-
-function createDefaultProfile(userId, account) {
-  return {
-    userId,
-    email: `${account}@triangle.com`,
-    avatar: null,
-    achievements: [
-      { id: 1, label: '連續學習', value: '0 天' },
-      { id: 2, label: '累積學習時數', value: '0 小時' },
-      { id: 3, label: '完成課程', value: '0 門' },
-    ],
-    myCourses: [],
-    savedCourses: [],
-  };
 }
 
 function generateOrderId() {
@@ -179,35 +165,10 @@ function getProfileForUser(db, userId) {
   if (!profiles[userId]) {
     const users = getUsers(db);
     const account = users.find((item) => item.id === userId)?.account || `user${userId}`;
-    profiles[userId] = createDefaultProfile(userId, account);
+    profiles[userId] = auth.createDefaultProfile(userId, account);
     saveProfiles(profiles);
   }
   return profiles[userId];
-}
-
-function buildProfileResponse(db, user) {
-  const profile = getProfileForUser(db, user.id);
-  const orders = getOrders(db).filter((order) => order.userId === user.id);
-  return {
-    user: {
-      id: user.id,
-      account: user.account,
-      name: user.name,
-      role: user.role ?? 'student',
-    },
-    email: profile.email,
-    avatar: profile.avatar,
-    achievements: profile.achievements,
-    myCourses: profile.myCourses,
-    savedCourses: profile.savedCourses,
-    orders: orders.map(({ id, date, title, price, status }) => ({
-      id,
-      date,
-      title,
-      price,
-      status,
-    })),
-  };
 }
 
 function filterCourses(courses, params = {}, options = {}) {
@@ -249,18 +210,6 @@ function filterCourses(courses, params = {}, options = {}) {
   }
 
   return result;
-}
-
-function buildAuthResponse(user) {
-  return {
-    token: `mock-jwt-token-${user.id}`,
-    user: {
-      id: user.id,
-      account: user.account,
-      name: user.name,
-      role: user.role ?? 'student',
-    },
-  };
 }
 
 function getMutableCourses(db) {
@@ -419,52 +368,25 @@ export const staticApi = {
   },
 
   async login(account, password) {
-    if (!account || !password) throw new Error('請提供帳號與密碼');
-    const db = await loadDb();
-    const users = getUsers(db);
-    const user = users.find((item) => item.account === account && item.password === password);
-    if (!user) throw new Error('帳號或密碼錯誤');
-    getProfileForUser(db, user.id);
-    return buildAuthResponse(user);
+    return auth.login(await getStore(), { account, password });
   },
 
-  async register(account, password, confirmPassword) {
-    if (!account || !password || !confirmPassword) throw new Error('請填寫完整註冊資訊');
-    if (password !== confirmPassword) throw new Error('兩次密碼不一致');
-
-    const db = await loadDb();
-    const users = getUsers(db);
-    if (users.some((item) => item.account === account)) throw new Error('帳號已存在');
-
-    const newUser = {
-      id: users.length ? Math.max(...users.map((item) => item.id)) + 1 : 1,
-      account,
-      password,
-      name: account,
-      role: 'student',
-    };
-
-    saveUsers([...users, newUser]);
-    const profiles = getProfiles(db);
-    profiles[newUser.id] = createDefaultProfile(newUser.id, account);
-    saveProfiles(profiles);
-
-    return buildAuthResponse(newUser);
+  async register(data) {
+    return auth.register(await getStore(), data);
   },
 
-  async resetPassword(account, password, confirmPassword) {
-    if (!account || !password || !confirmPassword) throw new Error('請填寫完整資訊');
-    if (password !== confirmPassword) throw new Error('兩次密碼不一致');
+  async socialLogin(provider) {
+    return auth.socialLogin(await getStore(), provider);
+  },
 
-    const db = await loadDb();
-    const users = getUsers(db);
-    const index = users.findIndex((item) => item.account === account);
-    if (index === -1) throw new Error('找不到使用者');
+  // 靜態網站無法寄信，把信件的連結交給畫面顯示
+  async requestPasswordReset(account) {
+    const { token, maskedEmail, minutes } = auth.requestPasswordReset(await getStore(), account);
+    return { email: maskedEmail, minutes, demoToken: token };
+  },
 
-    const updatedUsers = [...users];
-    updatedUsers[index] = { ...updatedUsers[index], password };
-    saveUsers(updatedUsers);
-    return { message: '密碼重設成功' };
+  async resetPassword(data) {
+    return auth.resetPassword(await getStore(), data);
   },
 
   async getPopularSearches() {
@@ -560,7 +482,10 @@ export const staticApi = {
   async getProfile() {
     const user = requireUser();
     const db = await loadDb();
-    return buildProfileResponse(db, user);
+    const account = getUsers(db).find((item) => item.id === user.id);
+    if (!account) throw new Error('找不到使用者');
+    const orders = getOrders(db).filter((order) => order.userId === user.id);
+    return auth.buildProfileResponse(account, getProfileForUser(db, user.id), orders);
   },
 
   async addLikeGoods(courseId) {
@@ -735,31 +660,9 @@ export const staticApi = {
     return { message: '已全部標為已讀' };
   },
 
-  async updateProfile({ name, email }) {
-    const user = requireUser();
-    const db = await loadDb();
-    const users = getUsers(db);
-    const profiles = getProfiles(db);
-    const userIndex = users.findIndex((u) => u.id === user.id);
-    if (userIndex === -1) throw new Error('找不到使用者');
-
-    if (name) {
-      users[userIndex] = { ...users[userIndex], name };
-      saveUsers(users);
-      const stored = getCurrentUser();
-      if (stored) {
-        localStorage.setItem('user', JSON.stringify({ ...stored, name }));
-      }
-    }
-    if (email) {
-      const profile = getProfileForUser(db, user.id);
-      profile.email = email;
-      profiles[user.id] = profile;
-      saveProfiles(profiles);
-    }
-
-    const updatedUser = getUsers(db).find((u) => u.id === user.id);
-    return buildProfileResponse(db, updatedUser);
+  async updateProfile(data) {
+    auth.updateProfile(await getStore(), requireUser(), data);
+    return this.getProfile();
   },
 
   async updatePassword({ currentPassword, newPassword, confirmPassword }) {

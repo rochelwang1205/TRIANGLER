@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isPastDate } from '@/lib/api/services/common';
 
 export const loginSchema = z.object({
   account: z.string().min(1, '請輸入帳號'),
@@ -14,6 +15,10 @@ export const registerSchema = z
       .regex(/^[a-zA-Z0-9_]+$/, '帳號只能包含英文、數字、底線'),
     password: z.string().min(6, '密碼至少 6 個字元'),
     confirmPassword: z.string().min(1, '請再次輸入密碼'),
+    birthday: z
+      .string()
+      .min(1, '請輸入生日')
+      .refine((value) => isPastDate(value), '請輸入有效的生日'),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: '兩次密碼不一致',

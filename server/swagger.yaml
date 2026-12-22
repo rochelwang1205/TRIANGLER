@@ -89,6 +89,7 @@ paths:
               account: new_user
               password: TriangleDemo2026
               confirmPassword: TriangleDemo2026
+              birthday: '2000-01-31'
       responses:
         '201':
           description: 註冊成功
@@ -107,7 +108,7 @@ paths:
     post:
       tags: [Auth]
       summary: 重設密碼
-      description: 更新會員密碼。
+      description: 使用重設信中的 token 更新密碼，每個連結只能使用一次，30 分鐘內有效。
       operationId: resetPassword
       requestBody:
         required: true
@@ -126,8 +127,8 @@ paths:
                   message:
                     type: string
                     example: 密碼重設成功
-        '404':
-          description: 找不到使用者
+        '400':
+          description: 連結已失效或密碼格式錯誤
           content:
             application/json:
               schema:
@@ -1073,6 +1074,51 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /auth/social:
+    post:
+      tags: [Auth]
+      summary: 快速登入（示範帳號）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                provider:
+                  type: string
+      responses:
+        '200':
+          description: 成功
+        'default':
+          description: 失敗
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /auth/forgot-password:
+    post:
+      tags: [Auth]
+      summary: 寄送重設密碼信
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                account:
+                  type: string
+      responses:
+        '200':
+          description: 成功
+        'default':
+          description: 失敗
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /quizQuestions:
     get:
       tags: [Recommend]
@@ -1176,7 +1222,7 @@ components:
 
     RegisterRequest:
       type: object
-      required: [account, password, confirmPassword]
+      required: [account, password, confirmPassword, birthday]
       properties:
         account:
           type: string
@@ -1186,12 +1232,15 @@ components:
         confirmPassword:
           type: string
           format: password
+        birthday:
+          type: string
+          format: date
 
     ResetPasswordRequest:
       type: object
-      required: [account, password, confirmPassword]
+      required: [token, password, confirmPassword]
       properties:
-        account:
+        token:
           type: string
         password:
           type: string

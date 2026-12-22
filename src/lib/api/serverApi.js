@@ -69,18 +69,23 @@ export const serverApi = {
     });
   },
 
-  register(account, password, confirmPassword) {
-    return request('/auth/register', {
+  register(data) {
+    return request('/auth/register', { method: 'POST', body: JSON.stringify(data) });
+  },
+
+  socialLogin(provider) {
+    return request('/auth/social', { method: 'POST', body: JSON.stringify({ provider }) });
+  },
+
+  requestPasswordReset(account) {
+    return request('/auth/forgot-password', {
       method: 'POST',
-      body: JSON.stringify({ account, password, confirmPassword }),
+      body: JSON.stringify({ account }),
     });
   },
 
-  resetPassword(account, password, confirmPassword) {
-    return request('/auth/reset-password', {
-      method: 'POST',
-      body: JSON.stringify({ account, password, confirmPassword }),
-    });
+  resetPassword(data) {
+    return request('/auth/reset-password', { method: 'POST', body: JSON.stringify(data) });
   },
 
   getPopularSearches() {

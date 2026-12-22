@@ -1,0 +1,162 @@
+import { cleanText, fail, isPastDate, nextId, requireUser } from './common.js';
+
+const RESET_MINUTES = 30;
+const MIN_PASSWORD = 6;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export const SOCIAL_PROVIDERS = { google: 'Google', facebook: 'Facebook', apple: 'Apple' };
+
+export function createDefaultProfile(userId, account) {
+  return {
+    userId,
+    email: `${account}@triangle.com`,
+    birthday: null,
+    avatar: null,
+    achievements: [
+      { id: 1, label: '連續學習', value: '0 天' },
+      { id: 2, label: '累積學習時數', value: '0 小時' },
+      { id: 3, label: '完成課程', value: '0 門' },
+    ],
+    myCourses: [],
+    savedCourses: [],
+  };
+}
+
+function toPublicUser(user) {
+  return { id: user.id, account: user.account, name: user.name, role: user.role ?? 'student' };
+}
+
+export function buildProfileResponse(user, profile, orders) {
+  return {
+    user: toPublicUser(user),
+    email: profile.email,
+    birthday: profile.birthday ?? null,
+    // 快速登入建立的帳號沒有密碼，設定頁不顯示變更密碼
+    hasPassword: Boolean(user.password),
+    avatar: profile.avatar,
+    achievements: profile.achievements,
+    myCourses: profile.myCourses,
+    savedCourses: profile.savedCourses,
+    orders: orders.map(({ id, date, title, price, status }) => ({ id, date, title, price, status })),
+  };
+}
+
+function buildAuthResponse(user) {
+  return { token: `mock-jwt-token-${user.id}`, user: toPublicUser(user) };
+}
+
+function checkNewPassword(password, confirmPassword) {
+  if (typeof password !== 'string' || !password || !confirmPassword) {
+    throw fail(400, '請填寫完整資訊');
+  }
+  if (password.length < MIN_PASSWORD) throw fail(400, `密碼至少 ${MIN_PASSWORD} 個字元`);
+  if (password !== confirmPassword) throw fail(400, '兩次密碼不一致');
+}
+
+function checkBirthday(birthday) {
+  if (!isPastDate(birthday)) throw fail(400, '請輸入有效的生日');
+}
+
+function addUser(store, data) {
+  const users = store.list('users');
+  const user = { id: nextId(users), role: 'student', ...data };
+  store.save('users', [...users, user]);
+  return user;
+}
+
+function updateUser(store, id, changes) {
+  store.save(
+    'users',
+    store.list('users').map((item) => (item.id === id ? { ...item, ...changes } : item))
+  );
+}
+
+export function login(store, { account, password } = {}) {
+  if (!account || !password) throw fail(400, '請提供帳號與密碼');
+  const user = store
+    .list('users')
+    .find((item) => item.account === account && item.password === password);
+  if (!user) throw fail(401, '帳號或密碼錯誤');
+  return buildAuthResponse(user);
+}
+
+export function register(store, { account, password, confirmPassword, birthday } = {}) {
+  const name = cleanText(account, '帳號', 20);
+  checkNewPassword(password, confirmPassword);
+  checkBirthday(birthday);
+  if (store.list('users').some((item) => item.account === name)) throw fail(409, '帳號已存在');
+
+  const user = addUser(store, { account: name, password, name });
+  store.saveProfile({ ...store.getProfile(user.id), birthday });
+  return buildAuthResponse(user);
+}
+
+// 示範流程：沒有連線到 Google、Facebook 或 Apple，每個平台對應一個示範帳號
+export function socialLogin(store, provider) {
+  if (!Object.hasOwn(SOCIAL_PROVIDERS, provider)) throw fail(400, '不支援的登入方式');
+  const user =
+    store.list('users').find((item) => item.provider === provider) ??
+    addUser(store, {
+      // 註冊帳號不能包含「-」，不會與一般帳號重複
+      account: `${provider}-demo`,
+      name: `${SOCIAL_PROVIDERS[provider]} 示範用戶`,
+      provider,
+    });
+  return buildAuthResponse(user);
+}
+
+function createToken() {
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(24));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function maskEmail(email) {
+  const [name, domain] = email.split('@');
+  return `${name.slice(0, 2)}***@${domain}`;
+}
+
+// 回傳的 token 只能放進信件，不可以回應給提出申請的人
+export function requestPasswordReset(store, account, now = Date.now()) {
+  const name = cleanText(account, '帳號', 20);
+  const user = store.list('users').find((item) => item.account === name);
+  if (!user) throw fail(404, '找不到使用者');
+  if (!user.password) throw fail(400, '這個帳號使用快速登入，沒有密碼可以重設');
+
+  const token = createToken();
+  const { email } = store.getProfile(user.id);
+  // 重新申請時，之前寄出的連結隨即失效
+  const others = store
+    .list('passwordResets')
+    .filter((item) => item.userId !== user.id && item.expiresAt > now);
+  store.save('passwordResets', [
+    ...others,
+    { token, userId: user.id, expiresAt: now + RESET_MINUTES * 60 * 1000 },
+  ]);
+  return { token, email, maskedEmail: maskEmail(email), minutes: RESET_MINUTES };
+}
+
+export function resetPassword(store, { token, password, confirmPassword } = {}, now = Date.now()) {
+  checkNewPassword(password, confirmPassword);
+  const resets = store.list('passwordResets');
+  const request = resets.find((item) => item.token === token && item.expiresAt > now);
+  if (!request) throw fail(400, '連結已失效，請重新申請重設密碼');
+
+  updateUser(store, request.userId, { password });
+  store.save('passwordResets', resets.filter((item) => item !== request));
+  return { message: '密碼重設成功' };
+}
+
+export function updateProfile(store, user, { name, email, birthday } = {}) {
+  requireUser(user);
+  const changes = {};
+  if (email) {
+    if (!EMAIL_PATTERN.test(email)) throw fail(400, '請輸入有效 Email');
+    changes.email = email;
+  }
+  if (birthday) {
+    checkBirthday(birthday);
+    changes.birthday = birthday;
+  }
+  if (name !== undefined) updateUser(store, user.id, { name: cleanText(name, '姓名', 50) });
+  store.saveProfile({ ...store.getProfile(user.id), ...changes });
+}

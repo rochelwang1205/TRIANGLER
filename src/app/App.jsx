@@ -12,6 +12,7 @@ import LoadingScreen from '@/components/LoadingScreen';
 import NotFound from '@/components/NotFound';
 
 const Explore = lazy(() => import('@/features/courses/pages/Explore'));
+const ResetPassword = lazy(() => import('@/features/auth/pages/ResetPassword'));
 const FAQ = lazy(() => import('@/features/faq/pages/FAQ'));
 const About = lazy(() => import('@/features/marketing/pages/About'));
 const Contact = lazy(() => import('@/features/marketing/pages/Contact'));
@@ -52,6 +53,7 @@ function App() {
             <Routes>
               <Route path="/" element={<Home />} />
               <Route path="/explore" element={<Explore />} />
+              <Route path="/reset-password" element={<ResetPassword />} />
               <Route path="/FAQ" element={<FAQ />} />
               <Route path="/about" element={<About />} />
               <Route path="/contact" element={<Contact />} />
