@@ -1,0 +1,1 @@
+import{h as t,o as i,i as e,q as n}from"./index-CT5WWu-o.js";function r(u={}){return t({queryKey:n.quiz,queryFn:()=>e.getQuizQuestions(),...u})}function a(u={}){return i({mutationFn:s=>e.submitRecommend(s),...u})}export{a,r as u};
