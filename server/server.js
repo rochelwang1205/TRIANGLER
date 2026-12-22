@@ -20,6 +20,7 @@ import { recommendCourses } from '../src/features/recommend/utils/recommendCours
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = 3001;
 const CART_MAX = 3;
+const INQUIRIES_FILE = path.join(__dirname, 'inquiries.local.jsonl');
 
 const app = express();
 app.use(cors());
@@ -409,6 +410,25 @@ app.patch('/api/purchaseHistory/:id', (req, res) => {
 
   db.get('orders').find({ id: req.params.id }).assign({ status }).write();
   res.json({ ...order, status });
+});
+
+// 客服來信含個人資料，存在不進版控的檔案，不放進會公開的 db.json
+app.post('/api/inquiries', (req, res) => {
+  const [name, email, message] = ['name', 'email', 'message'].map((key) =>
+    typeof req.body[key] === 'string' ? req.body[key].trim() : ''
+  );
+  if (!name || !email || !message) {
+    return res.status(400).json({ message: '請填寫稱呼、聯絡信箱與問題描述' });
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ message: '請輸入有效 Email' });
+  }
+  if (name.length > 50 || message.length > 1000) {
+    return res.status(400).json({ message: '內容過長' });
+  }
+  const inquiry = { name, email, message, createdAt: new Date().toISOString() };
+  fs.appendFileSync(INQUIRIES_FILE, `${JSON.stringify(inquiry)}\n`);
+  res.status(201).json({ delivered: true });
 });
 
 app.get('/api/popularSearches', (req, res) => {

@@ -46,3 +46,9 @@ export const checkoutSchema = z.object({
   cvc: z.string().min(1, '請輸入末三碼').regex(/^\d{3}$/, '請輸入 3 位數字'),
   email: z.string().min(1, '請輸入信箱').email('請輸入有效 Email'),
 });
+
+export const inquirySchema = z.object({
+  name: z.string().trim().min(1, '請輸入稱呼').max(50, '稱呼最多 50 個字元'),
+  email: z.string().trim().min(1, '請輸入聯絡信箱').email('請輸入有效 Email'),
+  message: z.string().trim().min(1, '請描述你的問題').max(1000, '問題描述最多 1000 個字元'),
+});

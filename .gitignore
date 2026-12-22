@@ -12,6 +12,9 @@
 /build
 /dist
 
+# local data
+/server/inquiries.local.jsonl
+
 # misc
 .DS_Store
 .env.local

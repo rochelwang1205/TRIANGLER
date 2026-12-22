@@ -19,6 +19,8 @@
   overflow-y: auto;
 
   &--sm { max-width: 360px; }
+  &--form { max-width: 520px; }
+  &--lg { max-width: 760px; }
 }
 
 .auth-modal {

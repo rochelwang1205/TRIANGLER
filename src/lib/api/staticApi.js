@@ -355,6 +355,11 @@ export const staticApi = {
     return db.faqCategories;
   },
 
+  // 靜態網站沒有後端可收件，所以不保存內容，並讓畫面如實說明
+  async submitInquiry() {
+    return { delivered: false };
+  },
+
   async getQuizQuestions() {
     const db = await loadDb();
     return db.quizQuestions;

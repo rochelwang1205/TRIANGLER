@@ -56,11 +56,11 @@ export default function Footer() {
           <div className="footer-col">
             <h6>關於</h6>
             <ul>
-              <li><Link to="/about">品牌故事</Link></li>
-              <li><Link to="/about">平台理念</Link></li>
-              <li><Link to="/about">設計團隊</Link></li>
-              <li>隱私權政策</li>
-              <li>使用者條款</li>
+              <li><Link to="/about#origin">平台緣起</Link></li>
+              <li><Link to="/about#concept">品牌理念</Link></li>
+              <li><Link to="/about#team">設計團隊</Link></li>
+              <li><Link to="/about#privacy">隱私權政策</Link></li>
+              <li><Link to="/about#terms">使用者條款</Link></li>
             </ul>
           </div>
           <div className="footer-col">
