@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import { useAdminUsers, useUpdateAdminUser } from '@/features/admin/api/useAdmin';
 import { ROLE_LABELS } from '@/features/auth/constants/roles';
+import { ListSkeleton } from '@/components/Skeleton';
 
 const ROLES = ['student', 'teacher', 'admin'];
 
@@ -32,7 +33,7 @@ export default function UserManagement() {
         <h1 className="page-title">用戶管理</h1>
         <Link to="/admin" className="back-link">← 返回管理後台</Link>
 
-        {isPending && <p>載入中...</p>}
+        {isPending && <ListSkeleton />}
 
         <div className="user-list">
           {users?.map((user) => (

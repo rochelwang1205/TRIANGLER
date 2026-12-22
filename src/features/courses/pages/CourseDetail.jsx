@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { MdExpandMore, MdStar, MdStarOutline } from 'react-icons/md';
 import { RiShoppingBag4Line } from 'react-icons/ri';
 import { resolveCourse } from '../utils/courseImages';
+import { buildExploreSearch } from '../utils/exploreParams';
 import { useCourse, useCourses, useToggleLike } from '@/features/courses/api/useCourses';
 import { useProfile } from '@/features/profile/api/useProfile';
 import { useCart } from '@/features/cart/context/CartContext';
@@ -10,9 +11,11 @@ import { useAuth } from '@/features/auth/context/AuthContext';
 import CourseCard from '../components/CourseCard';
 import SearchFilter from '../components/SearchFilter';
 import AuthLoginModal from '@/features/auth/components/AuthLoginModal';
+import LoadingScreen from '@/components/LoadingScreen';
 
 export default function CourseDetail() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const [openUnit, setOpenUnit] = useState(1);
   const [cartMsg, setCartMsg] = useState(null);
   const [likeMsg, setLikeMsg] = useState(null);
@@ -65,7 +68,7 @@ export default function CourseDetail() {
   if (courseLoading) {
     return (
       <main className="course-detail-page">
-        <div className="container"><p>載入中...</p></div>
+        <LoadingScreen />
       </main>
     );
   }
@@ -90,7 +93,11 @@ export default function CourseDetail() {
   return (
     <main className="course-detail-page">
       <div className="container">
-        <SearchFilter filters={{}} onChange={() => {}} onSearch={() => {}} />
+        <SearchFilter
+          filters={{}}
+          onChange={(filters) => navigate(`/explore?${buildExploreSearch(filters)}`)}
+          onSearch={(q) => navigate(`/explore?${buildExploreSearch({ q })}`)}
+        />
 
         <section className="course-hero">
           <div className="course-hero__image">

@@ -1,4 +1,4 @@
-import aboutBg from '@/assets/material/img_illustration/img_home-about-bg-lg.png';
+import aboutBg from '@/assets/optimized/illustration/img_home-about-bg-lg.webp';
 
 export default function About() {
   return (

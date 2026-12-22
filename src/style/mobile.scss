@@ -459,3 +459,56 @@
     color: inherit;
   }
 }
+
+@media (max-width: 767px) {
+  .hero-carousel {
+    padding: 2rem 0 3.5rem;
+
+    &__content {
+      flex-direction: column;
+      gap: 1.5rem;
+      text-align: center;
+    }
+
+    &__image {
+      flex: none;
+      width: 70%;
+    }
+
+    // 固定高度，避免輪播文字長短不同造成版面跳動
+    &__text {
+      flex: none;
+      min-height: 210px;
+
+      h1 {
+        font-size: 1.5rem;
+      }
+    }
+
+    &__cta {
+      justify-content: center;
+    }
+  }
+
+  .about-section .about-card {
+    padding: 1.75rem 1.5rem;
+  }
+
+  .recommend-banner__card,
+  .explore-recommend {
+    flex-direction: column;
+    text-align: center;
+    gap: 1.25rem;
+    padding: 1.5rem;
+  }
+
+  .recommend-banner__image,
+  .explore-recommend__image {
+    flex: none;
+    width: 200px;
+  }
+
+  .course-carousel {
+    padding: 0;
+  }
+}

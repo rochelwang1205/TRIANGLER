@@ -5,6 +5,7 @@ import { useAdminCourses, useReviewCourse } from '@/features/admin/api/useAdmin'
 import { COURSE_STATUS_LABELS } from '@/features/courses/constants/courseStatus';
 import { resolveCourseImage } from '@/features/courses/utils/courseImages';
 import ModalOverlay from '@/components/ModalOverlay';
+import { ListSkeleton } from '@/components/Skeleton';
 
 export default function CourseReview() {
   const { isAdmin } = useAuth();
@@ -62,7 +63,7 @@ export default function CourseReview() {
         <h1 className="page-title">課程審核</h1>
         <Link to="/admin" className="back-link">← 返回管理後台</Link>
 
-        {isPending && <p>載入中...</p>}
+        {isPending && <ListSkeleton />}
         {!isPending && courses?.length === 0 && <p>目前沒有待審核的課程</p>}
 
         <div className="review-list">

@@ -1,0 +1,87 @@
+// 動畫集中在此，並統一尊重「減少動態效果」系統設定
+@media (prefers-reduced-motion: no-preference) {
+  // 頁面內含 position: fixed 的登入視窗，所以換頁只用透明度，不用 transform
+  .App > main {
+    animation: fade-in 0.35s ease-out;
+  }
+
+  .reveal {
+    opacity: 0;
+    transform: translateY(24px);
+    transition: opacity 0.6s ease-out, transform 0.6s ease-out;
+
+    &.is-visible {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  .course-card,
+  .course-card-wide,
+  .course-card-recommend,
+  .course-card-row {
+    transition: transform 0.2s, box-shadow 0.2s;
+
+    &:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 6px 0 rgba(47, 23, 105, 0.18);
+    }
+  }
+
+  .course-card__image img,
+  .course-card-recommend__image img {
+    transition: transform 0.4s ease-out;
+  }
+
+  .course-card:hover .course-card__image img,
+  .course-card-recommend:hover .course-card-recommend__image img {
+    transform: scale(1.05);
+  }
+
+  .btn-yellow,
+  .btn-outline {
+    transition: background-color 0.2s, transform 0.1s;
+
+    &:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+  }
+
+  .modal-overlay,
+  .mobile-menu {
+    animation: fade-in 0.2s ease-out;
+  }
+
+  .modal-box {
+    animation: rise-in 0.25s ease-out;
+  }
+
+  .quiz-container,
+  .faq-item__body,
+  .unit-item__body {
+    animation: rise-in 0.3s ease-out;
+  }
+
+  .unit-item__header svg {
+    transition: transform 0.3s;
+  }
+
+  .cta-arrows {
+    animation: arrows-pulse 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes arrows-pulse {
+  50% { opacity: 0.45; }
+}

@@ -19,46 +19,46 @@ export default function Footer() {
           <div className="footer-col">
             <h6>首頁</h6>
             <ul>
-              <li>精選課程</li>
-              <li>熱門課程</li>
+              <li><Link to="/explore">精選課程</Link></li>
+              <li><Link to="/explore?sort=popular">熱門課程</Link></li>
             </ul>
           </div>
           <div className="footer-col footer-col--wide">
             <h6>尋找課程</h6>
             <div className="footer-col__split">
               <ul>
-                <li>影音課</li>
-                <li>直播課</li>
-                <li>演講</li>
-                <li>說明會</li>
+                <li><Link to="/explore?type=影音課">影音課</Link></li>
+                <li><Link to="/explore?type=直播課">直播課</Link></li>
+                <li><Link to="/explore?type=演講">演講</Link></li>
+                <li><Link to="/explore?type=說明會">說明會</Link></li>
               </ul>
               <ul>
-                <li>生活英文</li>
-                <li>旅遊英文</li>
-                <li>商務英文</li>
-                <li>學術英文</li>
-                <li>檢定英文</li>
-                <li>時事英文</li>
+                <li><Link to="/explore?dept=生活英文">生活英文</Link></li>
+                <li><Link to="/explore?dept=旅遊英文">旅遊英文</Link></li>
+                <li><Link to="/explore?dept=商務英文">商務英文</Link></li>
+                <li><Link to="/explore?dept=學術英文">學術英文</Link></li>
+                <li><Link to="/explore?dept=檢定英文">檢定英文</Link></li>
+                <li><Link to="/explore?dept=時事英文">時事英文</Link></li>
               </ul>
             </div>
           </div>
           <div className="footer-col">
             <h6>FAQ</h6>
             <ul>
-              <li><Link to="/FAQ">常見問題</Link></li>
-              <li>如何在平台上學習</li>
-              <li>帳號與個人檔案</li>
-              <li>購買課程</li>
-              <li>訊息通知</li>
-              <li>如何開課</li>
+              <li><Link to="/FAQ?category=common">常見問題</Link></li>
+              <li><Link to="/FAQ?category=how-to-learn">如何在平台上學習</Link></li>
+              <li><Link to="/FAQ?category=account">帳號與個人檔案</Link></li>
+              <li><Link to="/FAQ?category=purchase">購買課程</Link></li>
+              <li><Link to="/FAQ?category=notification">訊息通知</Link></li>
+              <li><Link to="/FAQ?category=start-course">如何開課</Link></li>
             </ul>
           </div>
           <div className="footer-col">
             <h6>關於</h6>
             <ul>
               <li><Link to="/about">品牌故事</Link></li>
-              <li>平台理念</li>
-              <li>設計團隊</li>
+              <li><Link to="/about">平台理念</Link></li>
+              <li><Link to="/about">設計團隊</Link></li>
               <li>隱私權政策</li>
               <li>使用者條款</li>
             </ul>
@@ -67,9 +67,9 @@ export default function Footer() {
             <h6>聯絡我們</h6>
             <ul>
               <li><Link to="/contact">線上客服</Link></li>
-              <li>企業合作</li>
-              <li>媒體聯繫</li>
-              <li>校園方案</li>
+              <li><Link to="/contact">企業合作</Link></li>
+              <li><Link to="/contact">媒體聯繫</Link></li>
+              <li><Link to="/contact">校園方案</Link></li>
             </ul>
           </div>
         </div>

@@ -1,4 +1,15 @@
+import { useEffect } from 'react';
+
 export default function ModalOverlay({ show, onClose, children, size = 'md' }) {
+  useEffect(() => {
+    if (!show) return undefined;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [show, onClose]);
+
   if (!show) return null;
 
   const handleBackdropClick = (e) => {
@@ -6,12 +17,10 @@ export default function ModalOverlay({ show, onClose, children, size = 'md' }) {
   };
 
   return (
-    <>
-      <div className="modal-overlay" onClick={handleBackdropClick} role="presentation">
-        <div className={`modal-box modal-box--${size}`} role="dialog">
-          {children}
-        </div>
+    <div className="modal-overlay" onClick={handleBackdropClick} role="presentation">
+      <div className={`modal-box modal-box--${size}`} role="dialog" aria-modal="true">
+        {children}
       </div>
-    </>
+    </div>
   );
 }

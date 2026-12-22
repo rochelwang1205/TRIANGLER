@@ -3,13 +3,12 @@ import { useNavigate } from 'react-router-dom';
 import LoadingScreen from '@/components/LoadingScreen';
 import { useSubmitRecommend } from '@/features/recommend/api/useRecommend';
 import { getRecommendAnswers, setRecommendResults } from '../utils/recommendStorage';
-import { resolveCourses } from '@/features/courses/utils/courseImages';
 
 export default function RecommendLoading() {
   const navigate = useNavigate();
   const submitRecommend = useSubmitRecommend({
     onSuccess: (data) => {
-      setRecommendResults(resolveCourses(data.courses));
+      setRecommendResults(data.courses);
       setTimeout(() => navigate('/recommend/result'), 1500);
     },
   });

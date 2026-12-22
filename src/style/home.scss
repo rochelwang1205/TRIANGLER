@@ -50,6 +50,12 @@
     font-weight: 700;
     font-size: 1.1rem;
     cursor: pointer;
+    color: inherit;
+
+    span {
+      white-space: nowrap;
+    }
+
     .cta-arrows {
       color: #FCD12A;
       letter-spacing: -2px;
@@ -99,6 +105,11 @@
 
   &--page {
     min-height: 60vh;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
   }
 
   &__bg {
@@ -210,6 +221,11 @@
   background-color: #F5F0C8;
   padding: 4rem 0;
   overflow: hidden;
+
+  .container {
+    position: relative;
+    z-index: 1;
+  }
 
   &__bg {
     position: absolute;

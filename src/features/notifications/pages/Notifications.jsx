@@ -7,6 +7,7 @@ import {
   useMarkAllNotificationsRead,
 } from '@/features/notifications/api/useNotifications';
 import AuthLoginModal from '@/features/auth/components/AuthLoginModal';
+import { ListSkeleton } from '@/components/Skeleton';
 
 export default function Notifications() {
   const navigate = useNavigate();
@@ -54,7 +55,7 @@ export default function Notifications() {
           )}
         </div>
 
-        {isPending && <p>載入中...</p>}
+        {isPending && <ListSkeleton />}
         {!isPending && notifications?.length === 0 && <p>目前沒有通知</p>}
 
         <div className="notification-list">

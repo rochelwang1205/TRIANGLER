@@ -6,6 +6,7 @@ import { useAuth } from '@/features/auth/context/AuthContext';
 import { getDashboardPath } from '@/features/auth/constants/roles';
 import AuthLoginModal from '@/features/auth/components/AuthLoginModal';
 import AccountHeader from '@/components/AccountHeader';
+import LoadingScreen from '@/components/LoadingScreen';
 
 export default function Profile() {
   const navigate = useNavigate();
@@ -53,7 +54,7 @@ export default function Profile() {
   if (isPending || !profile) {
     return (
       <main className="profile-page">
-        <div className="container"><p>載入中...</p></div>
+        <LoadingScreen />
       </main>
     );
   }
@@ -100,7 +101,7 @@ export default function Profile() {
                   to={`/course/${item.courseId}`}
                   className="profile-course-card"
                 >
-                  <img src={resolveCourseImage(item.image)} alt={item.title} />
+                  <img src={resolveCourseImage(item.image)} alt={item.title} loading="lazy" decoding="async" />
                   <div className="profile-course-card__body">
                     <h5>{item.title}</h5>
                     <div className="profile-course-card__progress">
@@ -136,7 +137,7 @@ export default function Profile() {
                   to={`/course/${item.courseId}`}
                   className="saved-course-card"
                 >
-                  <img src={resolveCourseImage(item.image)} alt={item.title} />
+                  <img src={resolveCourseImage(item.image)} alt={item.title} loading="lazy" decoding="async" />
                   <div>
                     <h5>{item.title}</h5>
                     <div className="saved-course-card__tags">

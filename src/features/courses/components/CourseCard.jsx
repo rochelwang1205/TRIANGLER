@@ -4,7 +4,7 @@ export default function CourseCard({ course }) {
   return (
     <Link to={`/course/${course.id}`} className="course-card">
       <div className="course-card__image">
-        <img src={course.image} alt={course.title} />
+        <img src={course.image} alt={course.title} loading="lazy" decoding="async" />
       </div>
       <div className="course-card__body">
         <h5 className="course-card__title">{course.title}</h5>

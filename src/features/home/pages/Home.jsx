@@ -1,20 +1,28 @@
-import { useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import HeroCarousel from '../components/HeroCarousel';
-import CourseCard from '@/features/courses/components/CourseCard';
 import CourseCardWide from '@/features/courses/components/CourseCardWide';
-import CourseCardRow from '@/features/courses/components/CourseCardRow';
+import CourseGrid from '@/features/courses/components/CourseGrid';
 import CourseCarousel from '@/features/courses/components/CourseCarousel';
 import EmblaCarousel from '@/components/EmblaCarousel';
+import Reveal from '@/components/Reveal';
+import AuthLoginModal from '@/features/auth/components/AuthLoginModal';
+import { useAuth } from '@/features/auth/context/AuthContext';
+import { getDashboardPath } from '@/features/auth/constants/roles';
 import LoadingScreen from '@/components/LoadingScreen';
 import { useCourses } from '@/features/courses/api/useCourses';
 import { useTestimonials } from '@/features/home/api/useTestimonials';
 import { resolveCourses } from '@/features/courses/utils/courseImages';
-import aboutBg from '@/assets/material/img_illustration/img_home-about-bg-lg.png';
-import reviewBg from '@/assets/material/img_illustration/img_home-review-bg-lg.png';
-import recommandImg from '@/assets/material/img_illustration/img_home-recommand-lg.png';
+import aboutBg from '@/assets/optimized/illustration/img_home-about-bg-lg.webp';
+import reviewBg from '@/assets/optimized/illustration/img_home-review-bg-lg.webp';
+import recommandImg from '@/assets/optimized/illustration/img_home-recommand-lg.webp';
+
+const HOME_COURSE_COUNT = 6;
 
 export default function Home() {
+  const navigate = useNavigate();
+  const { isLoggedIn } = useAuth();
+  const [showRegister, setShowRegister] = useState(false);
   const hotQuery = useCourses({ isHot: true });
   const testQuery = useCourses({ dept: '檢定英文' });
   const dailyQuery = useCourses({ dept: '生活英文' });
@@ -66,8 +74,8 @@ export default function Home() {
       <HeroCarousel />
 
       <section className="about-section">
-        <img src={aboutBg} alt="" className="about-section__bg" aria-hidden="true" />
-        <div className="container">
+        <img src={aboutBg} alt="" loading="lazy" className="about-section__bg" aria-hidden="true" />
+        <Reveal className="container">
           <div className="about-section__deco about-section__deco--top" aria-hidden="true">▲</div>
           <h2 className="section-title">關於我們</h2>
           <div className="about-card">
@@ -83,11 +91,11 @@ export default function Home() {
             </p>
           </div>
           <div className="about-section__deco about-section__deco--bottom" aria-hidden="true">▼</div>
-        </div>
+        </Reveal>
       </section>
 
       <section className="recommend-banner">
-        <div className="container">
+        <Reveal className="container">
           <div className="recommend-banner__card">
             <div className="recommend-banner__image">
               <img src={recommandImg} alt="客製化課程推薦" className="float-y" />
@@ -98,57 +106,39 @@ export default function Home() {
               <Link to="/recommend" className="btn-yellow">立即體驗</Link>
             </div>
           </div>
-        </div>
+        </Reveal>
       </section>
 
       <section className="popular-section">
-        <div className="container">
+        <Reveal className="container">
           <h2 className="section-title">熱門課程</h2>
           <CourseCarousel className="popular-carousel">
             {hotCourses.map((course) => (
               <CourseCardWide key={course.id} course={course} />
             ))}
           </CourseCarousel>
-        </div>
+        </Reveal>
       </section>
 
       <section className="course-grid-section">
-        <div className="container">
+        <Reveal className="container">
           <h2 className="section-title">檢定英文</h2>
-          <div className="course-grid course-grid--desktop">
-            {testCourses.map((course) => (
-              <CourseCard key={course.id} course={course} />
-            ))}
-          </div>
-          <div className="course-list-mobile">
-            {testCourses.map((course) => (
-              <CourseCardRow key={course.id} course={course} />
-            ))}
-          </div>
-          <p className="more-link"><Link to="/explore">更多課程</Link></p>
-        </div>
+          <CourseGrid courses={testCourses.slice(0, HOME_COURSE_COUNT)} />
+          <p className="more-link"><Link to="/explore?theme=test">更多課程</Link></p>
+        </Reveal>
       </section>
 
       <section className="course-grid-section">
-        <div className="container">
+        <Reveal className="container">
           <h2 className="section-title">生活英文</h2>
-          <div className="course-grid course-grid--desktop">
-            {dailyCourses.map((course) => (
-              <CourseCard key={course.id} course={course} />
-            ))}
-          </div>
-          <div className="course-list-mobile">
-            {dailyCourses.map((course) => (
-              <CourseCardRow key={course.id} course={course} />
-            ))}
-          </div>
-          <p className="more-link"><Link to="/explore">更多課程</Link></p>
-        </div>
+          <CourseGrid courses={dailyCourses.slice(0, HOME_COURSE_COUNT)} />
+          <p className="more-link"><Link to="/explore?theme=life">更多課程</Link></p>
+        </Reveal>
       </section>
 
       <section className="review-section">
-        <img src={reviewBg} alt="" className="review-section__bg" aria-hidden="true" />
-        <div className="container">
+        <img src={reviewBg} alt="" loading="lazy" className="review-section__bg" aria-hidden="true" />
+        <Reveal className="container">
           <h2 className="section-title">學員好評</h2>
           <EmblaCarousel
             className="review-carousel"
@@ -173,21 +163,32 @@ export default function Home() {
               </div>
             ))}
           </EmblaCarousel>
-        </div>
+        </Reveal>
       </section>
 
       <section className="cta-section">
-        <div className="container text-center">
+        <Reveal className="container text-center">
           <h2>現在加入 Triangle 學習！</h2>
-          <button
-            type="button"
-            className="btn-yellow btn-yellow--lg"
-            onClick={() => document.querySelector('.navbar-icons button[aria-label="登入"]')?.click()}
-          >
-            立即註冊
-          </button>
-        </div>
+          {isLoggedIn ? (
+            <Link to="/explore" className="btn-yellow btn-yellow--lg">尋找課程</Link>
+          ) : (
+            <button
+              type="button"
+              className="btn-yellow btn-yellow--lg"
+              onClick={() => setShowRegister(true)}
+            >
+              立即註冊
+            </button>
+          )}
+        </Reveal>
       </section>
+
+      <AuthLoginModal
+        initialModal="register"
+        show={showRegister}
+        onClose={() => setShowRegister(false)}
+        onSuccess={(user) => navigate(getDashboardPath(user.role))}
+      />
     </main>
   );
 }

@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import { useAdminOrders, useUpdateAdminOrder } from '@/features/admin/api/useAdmin';
 import { ORDER_STATUS_LABELS } from '@/features/courses/constants/courseStatus';
+import { ListSkeleton } from '@/components/Skeleton';
 
 export default function OrderManagement() {
   const { isAdmin } = useAuth();
@@ -30,7 +31,7 @@ export default function OrderManagement() {
         <h1 className="page-title">訂單管理</h1>
         <Link to="/admin" className="back-link">← 返回管理後台</Link>
 
-        {isPending && <p>載入中...</p>}
+        {isPending && <ListSkeleton />}
 
         <div className="admin-order-list">
           {orders?.map((order) => (

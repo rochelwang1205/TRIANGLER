@@ -9,6 +9,7 @@ import {
 import AuthLoginModal from '@/features/auth/components/AuthLoginModal';
 import AccountHeader from '@/components/AccountHeader';
 import TeacherCourseCard from '@/features/teacher/components/TeacherCourseCard';
+import { ListSkeleton } from '@/components/Skeleton';
 
 export default function TeacherDashboard() {
   const navigate = useNavigate();
@@ -86,7 +87,7 @@ export default function TeacherDashboard() {
             <Link to="/teacher/courses/new/edit">建立新課程</Link>
           </div>
 
-          {isPending && <p>載入中...</p>}
+          {isPending && <ListSkeleton />}
           {error && <p>{error.message}</p>}
 
           {!isPending && courses?.length === 0 && (

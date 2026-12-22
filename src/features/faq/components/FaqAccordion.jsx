@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { MdExpandMore } from 'react-icons/md';
 
-export default function FaqAccordion({ categories }) {
-  const [openId, setOpenId] = useState(null);
+export default function FaqAccordion({ categories, defaultOpenId = null }) {
+  const [openId, setOpenId] = useState(defaultOpenId);
 
   const toggle = (id) => setOpenId(openId === id ? null : id);
 

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuizQuestions } from '@/features/recommend/api/useRecommend';
-import { saveRecommendAnswer } from '../utils/recommendStorage';
+import { getRecommendAnswers, saveRecommendAnswer } from '../utils/recommendStorage';
+import LoadingScreen from '@/components/LoadingScreen';
 
 export default function RecommendQuiz() {
   const { step } = useParams();
@@ -18,10 +19,17 @@ export default function RecommendQuiz() {
     }
   }, [isPending, questions, question, navigate]);
 
+  // 換題時還原該題先前的答案，沒有作答過則清空
+  useEffect(() => {
+    if (!question) return;
+    const saved = getRecommendAnswers().find((item) => item.questionId === question.id);
+    setSelected(saved?.selectedIndex ?? null);
+  }, [question]);
+
   if (isPending) {
     return (
       <main className="recommend-page">
-        <div className="container"><p>載入中...</p></div>
+        <LoadingScreen />
       </main>
     );
   }
@@ -49,7 +57,8 @@ export default function RecommendQuiz() {
 
   return (
     <main className="recommend-page">
-      <div className="container quiz-container">
+      <div className="container quiz-container" key={currentStep}>
+        <p className="quiz-progress">{currentStep} / {questions.length}</p>
         <h2 className="quiz-title">{question.title}</h2>
         <div className="quiz-options">
           {question.options.map((option, idx) => (
