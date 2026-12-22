@@ -1,4 +1,5 @@
 import { recommendCourses } from '@/features/recommend/utils/recommendCourses';
+import * as learning from './services/learning';
 
 const USERS_KEY = 'triangle_mock_users';
 const PROFILES_KEY = 'triangle_profiles';
@@ -298,6 +299,36 @@ function saveAds(ads) {
   localStorage.setItem(ADS_KEY, JSON.stringify(ads));
 }
 
+const COLLECTIONS = {
+  users: [getUsers, saveUsers],
+  courses: [getMutableCourses, saveCourses],
+  orders: [getOrders, saveOrders],
+  notifications: [getNotifications, saveNotifications],
+  ads: [getAds, saveAds],
+};
+
+// 其他集合：第一次讀取用 db.json 的內容，寫入後改存在瀏覽器
+function getCollection(db, name) {
+  const stored = localStorage.getItem(`triangle_${name}`);
+  return stored ? JSON.parse(stored) : (db[name] ?? []);
+}
+
+async function getStore() {
+  const db = await loadDb();
+  return {
+    list: (name) => (COLLECTIONS[name] ? COLLECTIONS[name][0](db) : getCollection(db, name)),
+    save: (name, items) => {
+      if (COLLECTIONS[name]) COLLECTIONS[name][1](items);
+      else localStorage.setItem(`triangle_${name}`, JSON.stringify(items));
+    },
+    getProfile: (userId) => getProfileForUser(db, userId),
+    saveProfile: (profile) => saveProfiles({ ...getProfiles(db), [profile.userId]: profile }),
+    getCourseDetail: (course) =>
+      db.courseDetails?.find((item) => item.courseId === course.id) ??
+      buildDefaultCourseDetail(course),
+  };
+}
+
 function computeAdminStats(orders, platformStats = {}) {
   const cutoff = new Date();
   cutoff.setDate(cutoff.getDate() - 30);
@@ -347,7 +378,9 @@ export const staticApi = {
       throw new Error('找不到課程');
     }
     const detail = db.courseDetails?.find((item) => item.courseId === Number(id));
-    return mergeCourseWithDetail(course, detail);
+    const merged = mergeCourseWithDetail(course, detail);
+    const userReviews = learning.getCourseReviews(await getStore(), id);
+    return { ...merged, reviews: [...userReviews, ...merged.reviews] };
   },
 
   async getFaqCategories() {
@@ -640,6 +673,26 @@ export const staticApi = {
     orders[index] = { ...orders[index], status };
     saveOrders(orders);
     return orders[index];
+  },
+
+  async getLearning(courseId) {
+    return learning.getLearning(await getStore(), getCurrentUser(), courseId);
+  },
+
+  async saveProgress(courseId, data) {
+    return learning.saveProgress(await getStore(), getCurrentUser(), courseId, data);
+  },
+
+  async saveReview(courseId, data) {
+    return learning.saveReview(await getStore(), getCurrentUser(), courseId, data);
+  },
+
+  async getDiscussions(courseId) {
+    return learning.getDiscussions(await getStore(), getCurrentUser(), courseId);
+  },
+
+  async createDiscussion(courseId, data) {
+    return learning.createDiscussion(await getStore(), getCurrentUser(), courseId, data);
   },
 
   async getNotifications() {

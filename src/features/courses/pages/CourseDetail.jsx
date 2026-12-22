@@ -43,6 +43,9 @@ export default function CourseDetail() {
   const isSaved =
     profile?.savedCourses.some((item) => item.courseId === course?.id) ?? false;
 
+  const isEnrolled =
+    profile?.myCourses.some((item) => item.courseId === course?.id) ?? false;
+
   const handleAddCart = async () => {
     const err = await addItem(course);
     setCartMsg(err || '已加入購物車');
@@ -122,9 +125,13 @@ export default function CourseDetail() {
                 {isSaved ? <MdStar size={18} /> : <MdStarOutline size={18} />}
                 {isSaved ? '已收藏' : '收藏'}
               </button>
-              <button type="button" className="btn-outline btn-outline--sm" onClick={handleAddCart}>
-                <RiShoppingBag4Line size={18} /> 加入購物車
-              </button>
+              {isEnrolled ? (
+                <Link to={`/learn/${course.id}`} className="btn-primary btn-primary--sm">開始上課</Link>
+              ) : (
+                <button type="button" className="btn-outline btn-outline--sm" onClick={handleAddCart}>
+                  <RiShoppingBag4Line size={18} /> 加入購物車
+                </button>
+              )}
             </div>
             {cartMsg && <p className="course-hero__msg">{cartMsg}</p>}
             {likeMsg && <p className="course-hero__msg">{likeMsg}</p>}
@@ -169,8 +176,11 @@ export default function CourseDetail() {
             {(course.reviews || []).map((r, i) => (
               <div key={i} className="review-card">
                 <h6>{r.name}</h6>
-                <p className="review-card__title">{r.title}</p>
-                <div className="review-card__stars">{'★'.repeat(r.rating)}</div>
+                {r.title && <p className="review-card__title">{r.title}</p>}
+                <div className="review-card__stars" role="img" aria-label={`滿意度 ${r.rating} 分`}>
+                  {'★'.repeat(r.rating)}
+                </div>
+                {r.recommend && <p>推薦度 {r.recommend} / 5</p>}
                 <p>{r.text}</p>
               </div>
             ))}

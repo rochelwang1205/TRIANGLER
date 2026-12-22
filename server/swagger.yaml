@@ -539,6 +539,148 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /learning/{courseId}:
+    get:
+      tags: [Learning]
+      summary: 取得課程學習內容與進度
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: courseId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 成功
+        'default':
+          description: 失敗
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /learning/{courseId}/progress:
+    post:
+      tags: [Learning]
+      summary: 記錄學習進度
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: courseId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                lessonId:
+                  type: string
+                completed:
+                  type: boolean
+      responses:
+        '200':
+          description: 成功
+        'default':
+          description: 失敗
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /learning/{courseId}/review:
+    put:
+      tags: [Learning]
+      summary: 送出或更新課程評價
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: courseId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                recommend:
+                  type: integer
+                satisfaction:
+                  type: integer
+                text:
+                  type: string
+      responses:
+        '200':
+          description: 成功
+        'default':
+          description: 失敗
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /learning/{courseId}/discussions:
+    get:
+      tags: [Learning]
+      summary: 取得討論區留言
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: courseId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 成功
+        'default':
+          description: 失敗
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      tags: [Learning]
+      summary: 在討論區發問
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: courseId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                lessonId:
+                  type: string
+                text:
+                  type: string
+                agreed:
+                  type: boolean
+      responses:
+        '201':
+          description: 成功
+        'default':
+          description: 失敗
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /quizQuestions:
     get:
       tags: [Recommend]

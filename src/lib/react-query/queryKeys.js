@@ -11,6 +11,8 @@ export const queryKeys = {
   profile: ['profile'],
   quiz: ['quiz'],
   notifications: ['notifications'],
+  learning: (courseId) => ['learning', Number(courseId)],
+  discussions: (courseId) => ['discussions', Number(courseId)],
   teacher: {
     courses: (userId) => ['teacher', 'courses', userId ?? 'guest'],
     students: (id) => ['teacher', 'students', id],

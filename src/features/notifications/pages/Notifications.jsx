@@ -21,8 +21,9 @@ export default function Notifications() {
     if (!isLoggedIn) setShowLogin(true);
   }, [isLoggedIn]);
 
-  const handleMarkRead = (id) => {
-    markRead.mutate(id);
+  const handleOpen = (notification) => {
+    if (!notification.read) markRead.mutate(notification.id);
+    if (notification.link) navigate(notification.link);
   };
 
   const handleMarkAllRead = () => {
@@ -62,9 +63,9 @@ export default function Notifications() {
           {notifications?.map((n) => (
             <div
               key={n.id}
-              className={`notification-item ${n.read ? '' : 'notification-item--unread'}`}
-              onClick={() => !n.read && handleMarkRead(n.id)}
-              onKeyDown={(e) => e.key === 'Enter' && !n.read && handleMarkRead(n.id)}
+              className={`notification-item ${n.read ? '' : 'notification-item--unread'} ${n.link ? 'notification-item--link' : ''}`}
+              onClick={() => handleOpen(n)}
+              onKeyDown={(e) => e.key === 'Enter' && handleOpen(n)}
               role="button"
               tabIndex={0}
             >
