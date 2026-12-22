@@ -100,9 +100,15 @@
 
 GitHub Pages 使用 **static 模式**，不需額外後端或資料庫即可 demo 三角色完整流程。
 
+合併到 `main` 後，GitHub Actions（`.github/workflows/deploy.yml`）會自動跑測試、建置並部署到 `gh-pages`。需要手動部署時：
+
 ```bash
 npm run deploy   # build + 同步 db.json + 部署至 gh-pages
 ```
+
+### Images
+
+原始素材放在 `src/assets/material`，網站使用的是 `src/assets/optimized` 內的 WebP。新增或更換素材後執行 `npm run images` 重新產生。
 
 ### Useful resources
 好用的資源：

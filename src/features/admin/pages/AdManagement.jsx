@@ -7,6 +7,7 @@ import {
   useUpdateAdminAd,
   useDeleteAdminAd,
 } from '@/features/admin/api/useAdmin';
+import { ListSkeleton } from '@/components/Skeleton';
 
 export default function AdManagement() {
   const { isAdmin } = useAuth();
@@ -73,7 +74,7 @@ export default function AdManagement() {
           </form>
         )}
 
-        {isPending && <p>載入中...</p>}
+        {isPending && <ListSkeleton />}
 
         <div className="ad-list">
           {ads?.map((ad) => (

@@ -1,6 +1,7 @@
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import { useTeacherCourseStudents } from '@/features/teacher/api/useTeacherCourses';
+import { ListSkeleton } from '@/components/Skeleton';
 
 export default function CourseStudents() {
   const { id } = useParams();
@@ -23,7 +24,7 @@ export default function CourseStudents() {
         <h1 className="page-title">學生名單</h1>
         <Link to="/teacher" className="back-link">← 返回老師中心</Link>
 
-        {isPending && <p>載入中...</p>}
+        {isPending && <ListSkeleton />}
         {error && <p>{error.message}</p>}
 
         {!isPending && students?.length === 0 && <p>尚無學生購買此課程</p>}

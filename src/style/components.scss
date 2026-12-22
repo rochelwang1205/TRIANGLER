@@ -229,3 +229,29 @@
     animation: none;
   }
 }
+
+.not-found {
+  padding: 4rem 0;
+  background: #E8E3F5;
+
+  &__code {
+    margin: 0;
+    font-size: 6rem;
+    font-weight: 800;
+    line-height: 1;
+    color: #2F1769;
+
+    span {
+      color: #FCD12A;
+    }
+  }
+
+  .page-title {
+    margin-bottom: 1rem;
+  }
+
+  &__message {
+    margin-bottom: 2rem;
+    color: #555;
+  }
+}

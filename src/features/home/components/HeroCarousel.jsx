@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import bannerImg from '@/assets/material/img_illustration/img_home-banner-1-lg.png';
+import { Link } from 'react-router-dom';
+import bannerImg from '@/assets/optimized/illustration/img_home-banner-1-lg.webp';
 
 const slides = [
   {
@@ -7,30 +8,35 @@ const slides = [
     title: '用英語發掘新機會，實現你的夢想',
     desc: '我們的課程將幫助你用英語發掘更多機會，實現你的職業和生活夢想！',
     cta: '立即探索課程',
+    to: '/explore',
   },
   {
     bg: '#D4E4D4',
     title: '掌握機會，實現你的夢想',
     desc: '我們的課程幫助你用英語發掘更多機會，實現你的職業和生活夢想！',
     cta: '立即探索課程',
+    to: '/explore',
   },
   {
     bg: '#E5E1C1',
     title: '給自己一個機會，實現你的夢想',
     desc: '從興趣出發，用英文開啟無限可能的新世界！',
     cta: '立即探索課程',
+    to: '/explore',
   },
   {
     bg: '#D4E4D4',
     title: '學習英文，從 Triangle 開始',
     desc: '科學化的間隔重複學習法，讓記憶更持久、學習更高效！',
     cta: '立即點擊前往',
+    to: '/about',
   },
   {
     bg: '#E5E1C1',
     title: '開啟你的英語之門',
     desc: 'Try and Go — 通向精通之路，從這裡開始！',
     cta: '立即探索課程',
+    to: '/explore',
   },
 ];
 
@@ -85,11 +91,11 @@ export default function HeroCarousel() {
         >
           <h1>{slide.title}</h1>
           <p>{slide.desc}</p>
-          <div className="hero-carousel__cta">
+          <Link to={slide.to} className="hero-carousel__cta">
             <span className="cta-arrows">▶▶▶▶▶</span>
             <span>{slide.cta}</span>
             <span className="cta-arrows">▶▶▶▶▶</span>
-          </div>
+          </Link>
         </div>
       </div>
 

@@ -13,6 +13,8 @@ import {
   forgotAccountSchema,
 } from '@/lib/validation/schemas';
 
+const SOCIAL_UNAVAILABLE = '展示網站未開放社群帳號登入，請使用帳號密碼';
+
 function FieldError({ message }) {
   return message ? <p className="auth-error">{message}</p> : null;
 }
@@ -109,9 +111,9 @@ export function Login({ show, onClose, onRegister, onForgotPassword, onSuccess }
         <div className="auth-modal__social">
           <p>快速登入</p>
           <div className="auth-modal__social-icons">
-            <button type="button" aria-label="Facebook 登入"><FaFacebook size={28} color="#1877F2" /></button>
-            <button type="button" aria-label="Google 登入"><FaGoogle size={28} color="#DB4437" /></button>
-            <button type="button" aria-label="Apple 登入"><FaApple size={28} color="#000" /></button>
+            <button type="button" aria-label="Facebook 登入" onClick={() => setError(SOCIAL_UNAVAILABLE)}><FaFacebook size={28} color="#1877F2" /></button>
+            <button type="button" aria-label="Google 登入" onClick={() => setError(SOCIAL_UNAVAILABLE)}><FaGoogle size={28} color="#DB4437" /></button>
+            <button type="button" aria-label="Apple 登入" onClick={() => setError(SOCIAL_UNAVAILABLE)}><FaApple size={28} color="#000" /></button>
           </div>
         </div>
       </div>
@@ -172,6 +174,7 @@ export function Register({ show, onClose, onLogin, onSuccess }) {
       <ModalOverlay show={show} onClose={onClose}>
         <div className="auth-modal auth-modal--simple auth-modal--center">
           <h5>註冊成功！</h5>
+          <button type="button" className="btn-yellow btn-yellow--full" onClick={onClose}>開始使用</button>
         </div>
       </ModalOverlay>
     );
@@ -209,9 +212,9 @@ export function Register({ show, onClose, onLogin, onSuccess }) {
         <div className="auth-modal__social">
           <p>快速註冊</p>
           <div className="auth-modal__social-icons">
-            <button type="button" aria-label="Facebook 註冊"><FaFacebook size={28} color="#1877F2" /></button>
-            <button type="button" aria-label="Google 註冊"><FaGoogle size={28} color="#DB4437" /></button>
-            <button type="button" aria-label="Apple 註冊"><FaApple size={28} color="#000" /></button>
+            <button type="button" aria-label="Facebook 註冊" onClick={() => setError(SOCIAL_UNAVAILABLE)}><FaFacebook size={28} color="#1877F2" /></button>
+            <button type="button" aria-label="Google 註冊" onClick={() => setError(SOCIAL_UNAVAILABLE)}><FaGoogle size={28} color="#DB4437" /></button>
+            <button type="button" aria-label="Apple 註冊" onClick={() => setError(SOCIAL_UNAVAILABLE)}><FaApple size={28} color="#000" /></button>
           </div>
         </div>
       </div>

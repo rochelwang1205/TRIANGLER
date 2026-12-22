@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import recommandImg from '@/assets/material/img_illustration/img_home-recommand-lg.png';
+import recommandImg from '@/assets/optimized/illustration/img_home-recommand-lg.webp';
 import { clearRecommendData } from '../utils/recommendStorage';
 
 export default function RecommendStart() {

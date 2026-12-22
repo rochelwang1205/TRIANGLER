@@ -7,11 +7,11 @@ const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 const PRICES = ['$1,000 以下', '$1,000 - 3,000', '$3,000 - 5,000', '$5,000 以上'];
 
 const DEFAULT_HOT_SEARCHES = [
-  'Learn to write good English articles',
-  'Increase vocabulary',
-  'IELTS 7分衝刺',
+  'TOEIC',
+  '英文寫作',
+  'IELTS',
   '商務英文',
-  '托福閱讀',
+  '托福',
   '日常會話',
 ];
 
@@ -21,6 +21,10 @@ export default function SearchFilter({ filters, onChange, onSearch, hotSearches 
   const [query, setQuery] = useState(filters.q || '');
   const [isMobile, setIsMobile] = useState(() => window.matchMedia('(max-width: 767px)').matches);
   const wrapperRef = useRef(null);
+
+  useEffect(() => {
+    setQuery(filters.q || '');
+  }, [filters.q]);
 
   const toggle = (key, value) => {
     const current = filters[key] || [];

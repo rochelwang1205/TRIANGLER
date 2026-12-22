@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { MdDeleteOutline } from 'react-icons/md';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '@/features/auth/context/AuthContext';
+import LoadingScreen from '@/components/LoadingScreen';
 import AuthLoginModal from '@/features/auth/components/AuthLoginModal';
 import { checkoutSchema } from '@/lib/validation/schemas';
 
@@ -46,10 +47,7 @@ export default function Checkout() {
   if (loading) {
     return (
       <main className="checkout-page">
-        <div className="container text-center">
-          <h1 className="page-title">結帳</h1>
-          <p>載入中...</p>
-        </div>
+        <LoadingScreen />
       </main>
     );
   }

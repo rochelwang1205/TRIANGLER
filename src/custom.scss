@@ -12,6 +12,8 @@
 @import './style/profile.scss';
 @import './style/dashboard.scss';
 @import './style/mobile.scss';
+@import './style/motion.scss';
+@import './style/skeleton.scss';
 
 @import 'bootstrap/scss/bootstrap';
 
@@ -83,7 +85,11 @@ a {
 .more-link {
   text-align: center;
   margin-top: 2rem;
-  a {
+  a,
+  button {
+    padding: 0;
+    border: none;
+    background: none;
     text-decoration: underline;
     color: #12082B;
     font-weight: 500;

@@ -10,9 +10,9 @@ import {
 import { COURSE_STATUS_LABELS } from '@/features/courses/constants/courseStatus';
 
 const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
-const TAGS = ['商務', '檢定', '生活', '簡報'];
+const TAGS = ['商務', '檢定', '生活', '旅遊', '學術', '簡報'];
 const TYPES = ['影音課', '直播課', '演講', '說明會'];
-const DEPTS = ['商務英文', '檢定英文', '生活英文'];
+const DEPTS = ['商務英文', '檢定英文', '生活英文', '旅遊英文', '學術英文', '時事英文'];
 
 export default function CourseEditor() {
   const { id } = useParams();

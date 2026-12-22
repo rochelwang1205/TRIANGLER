@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import { AppProviders } from '@/app/providers';
 import ScrollToTop from '@/components/ScrollToTop';
@@ -6,31 +7,34 @@ import Footer from '@/components/Footer';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import Home from '@/features/home/pages/Home';
-import Explore from '@/features/courses/pages/Explore';
-import FAQ from '@/features/faq/pages/FAQ';
-import About from '@/features/marketing/pages/About';
-import Contact from '@/features/marketing/pages/Contact';
-import RecommendStart from '@/features/recommend/pages/RecommendStart';
-import RecommendQuiz from '@/features/recommend/pages/RecommendQuiz';
-import RecommendLoading from '@/features/recommend/pages/RecommendLoading';
-import RecommendResult from '@/features/recommend/pages/RecommendResult';
-import Cart from '@/features/cart/pages/Cart';
-import Checkout from '@/features/cart/pages/Checkout';
-import PaymentProcessing from '@/features/cart/pages/PaymentProcessing';
-import PaymentResult from '@/features/cart/pages/PaymentResult';
-import CourseDetail from '@/features/courses/pages/CourseDetail';
-import Profile from '@/features/profile/pages/Profile';
-import TeacherDashboard from '@/features/teacher/pages/TeacherDashboard';
-import CourseEditor from '@/features/teacher/pages/CourseEditor';
-import CourseStudents from '@/features/teacher/pages/CourseStudents';
-import AdminDashboard from '@/features/admin/pages/AdminDashboard';
-import CourseReview from '@/features/admin/pages/CourseReview';
-import OrderManagement from '@/features/admin/pages/OrderManagement';
-import UserManagement from '@/features/admin/pages/UserManagement';
-import AdManagement from '@/features/admin/pages/AdManagement';
-import Settings from '@/features/settings/pages/Settings';
-import Notifications from '@/features/notifications/pages/Notifications';
 import { ROLES } from '@/features/auth/constants/roles';
+import LoadingScreen from '@/components/LoadingScreen';
+import NotFound from '@/components/NotFound';
+
+const Explore = lazy(() => import('@/features/courses/pages/Explore'));
+const FAQ = lazy(() => import('@/features/faq/pages/FAQ'));
+const About = lazy(() => import('@/features/marketing/pages/About'));
+const Contact = lazy(() => import('@/features/marketing/pages/Contact'));
+const RecommendStart = lazy(() => import('@/features/recommend/pages/RecommendStart'));
+const RecommendQuiz = lazy(() => import('@/features/recommend/pages/RecommendQuiz'));
+const RecommendLoading = lazy(() => import('@/features/recommend/pages/RecommendLoading'));
+const RecommendResult = lazy(() => import('@/features/recommend/pages/RecommendResult'));
+const Cart = lazy(() => import('@/features/cart/pages/Cart'));
+const Checkout = lazy(() => import('@/features/cart/pages/Checkout'));
+const PaymentProcessing = lazy(() => import('@/features/cart/pages/PaymentProcessing'));
+const PaymentResult = lazy(() => import('@/features/cart/pages/PaymentResult'));
+const CourseDetail = lazy(() => import('@/features/courses/pages/CourseDetail'));
+const Profile = lazy(() => import('@/features/profile/pages/Profile'));
+const TeacherDashboard = lazy(() => import('@/features/teacher/pages/TeacherDashboard'));
+const CourseEditor = lazy(() => import('@/features/teacher/pages/CourseEditor'));
+const CourseStudents = lazy(() => import('@/features/teacher/pages/CourseStudents'));
+const AdminDashboard = lazy(() => import('@/features/admin/pages/AdminDashboard'));
+const CourseReview = lazy(() => import('@/features/admin/pages/CourseReview'));
+const OrderManagement = lazy(() => import('@/features/admin/pages/OrderManagement'));
+const UserManagement = lazy(() => import('@/features/admin/pages/UserManagement'));
+const AdManagement = lazy(() => import('@/features/admin/pages/AdManagement'));
+const Settings = lazy(() => import('@/features/settings/pages/Settings'));
+const Notifications = lazy(() => import('@/features/notifications/pages/Notifications'));
 
 function App() {
   return (
@@ -39,65 +43,68 @@ function App() {
         <ScrollToTop />
         <Navbar />
         <ErrorBoundary>
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/explore" element={<Explore />} />
-            <Route path="/FAQ" element={<FAQ />} />
-            <Route path="/about" element={<About />} />
-            <Route path="/contact" element={<Contact />} />
-            <Route path="/profile" element={<Profile />} />
-            <Route path="/teacher" element={
-              <ProtectedRoute allowedRoles={[ROLES.TEACHER]}>
-                <TeacherDashboard />
-              </ProtectedRoute>
-            } />
-            <Route path="/teacher/courses/:id/edit" element={
-              <ProtectedRoute allowedRoles={[ROLES.TEACHER]}>
-                <CourseEditor />
-              </ProtectedRoute>
-            } />
-            <Route path="/teacher/courses/:id/students" element={
-              <ProtectedRoute allowedRoles={[ROLES.TEACHER]}>
-                <CourseStudents />
-              </ProtectedRoute>
-            } />
-            <Route path="/admin" element={
-              <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
-                <AdminDashboard />
-              </ProtectedRoute>
-            } />
-            <Route path="/admin/courses" element={
-              <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
-                <CourseReview />
-              </ProtectedRoute>
-            } />
-            <Route path="/admin/orders" element={
-              <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
-                <OrderManagement />
-              </ProtectedRoute>
-            } />
-            <Route path="/admin/users" element={
-              <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
-                <UserManagement />
-              </ProtectedRoute>
-            } />
-            <Route path="/admin/ads" element={
-              <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
-                <AdManagement />
-              </ProtectedRoute>
-            } />
-            <Route path="/settings" element={<Settings />} />
-            <Route path="/notifications" element={<Notifications />} />
-            <Route path="/recommend" element={<RecommendStart />} />
-            <Route path="/recommend/quiz/:step" element={<RecommendQuiz />} />
-            <Route path="/recommend/loading" element={<RecommendLoading />} />
-            <Route path="/recommend/result" element={<RecommendResult />} />
-            <Route path="/cart" element={<Cart />} />
-            <Route path="/checkout" element={<Checkout />} />
-            <Route path="/checkout/processing" element={<PaymentProcessing />} />
-            <Route path="/checkout/:status" element={<PaymentResult />} />
-            <Route path="/course/:id" element={<CourseDetail />} />
-          </Routes>
+          <Suspense fallback={<main><LoadingScreen /></main>}>
+            <Routes>
+              <Route path="/" element={<Home />} />
+              <Route path="/explore" element={<Explore />} />
+              <Route path="/FAQ" element={<FAQ />} />
+              <Route path="/about" element={<About />} />
+              <Route path="/contact" element={<Contact />} />
+              <Route path="/profile" element={<Profile />} />
+              <Route path="/teacher" element={
+                <ProtectedRoute allowedRoles={[ROLES.TEACHER]}>
+                  <TeacherDashboard />
+                </ProtectedRoute>
+              } />
+              <Route path="/teacher/courses/:id/edit" element={
+                <ProtectedRoute allowedRoles={[ROLES.TEACHER]}>
+                  <CourseEditor />
+                </ProtectedRoute>
+              } />
+              <Route path="/teacher/courses/:id/students" element={
+                <ProtectedRoute allowedRoles={[ROLES.TEACHER]}>
+                  <CourseStudents />
+                </ProtectedRoute>
+              } />
+              <Route path="/admin" element={
+                <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
+                  <AdminDashboard />
+                </ProtectedRoute>
+              } />
+              <Route path="/admin/courses" element={
+                <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
+                  <CourseReview />
+                </ProtectedRoute>
+              } />
+              <Route path="/admin/orders" element={
+                <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
+                  <OrderManagement />
+                </ProtectedRoute>
+              } />
+              <Route path="/admin/users" element={
+                <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
+                  <UserManagement />
+                </ProtectedRoute>
+              } />
+              <Route path="/admin/ads" element={
+                <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
+                  <AdManagement />
+                </ProtectedRoute>
+              } />
+              <Route path="/settings" element={<Settings />} />
+              <Route path="/notifications" element={<Notifications />} />
+              <Route path="/recommend" element={<RecommendStart />} />
+              <Route path="/recommend/quiz/:step" element={<RecommendQuiz />} />
+              <Route path="/recommend/loading" element={<RecommendLoading />} />
+              <Route path="/recommend/result" element={<RecommendResult />} />
+              <Route path="/cart" element={<Cart />} />
+              <Route path="/checkout" element={<Checkout />} />
+              <Route path="/checkout/processing" element={<PaymentProcessing />} />
+              <Route path="/checkout/:status" element={<PaymentResult />} />
+              <Route path="/course/:id" element={<CourseDetail />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </Suspense>
         </ErrorBoundary>
         <Footer />
       </div>

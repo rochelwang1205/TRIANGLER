@@ -3,19 +3,19 @@ import { Login, Register, ForgotPassword, ResetPassword, ResetSuccess } from './
 
 import { useAuth } from '../context/AuthContext';
 
-export default function AuthLoginModal({ show, onClose, onSuccess }) {
+export default function AuthLoginModal({ show, onClose, onSuccess, initialModal = 'login' }) {
   const { login } = useAuth();
-  const [modal, setModal] = useState('login');
+  const [modal, setModal] = useState(initialModal);
   const [resetAccount, setResetAccount] = useState('');
 
   const closeAll = () => {
-    setModal('login');
+    setModal(initialModal);
     onClose();
   };
 
   const handleSuccess = (loggedInUser) => {
     login(loggedInUser, localStorage.getItem('token'));
-    setModal('login');
+    setModal(initialModal);
     onSuccess?.(loggedInUser);
   };
 

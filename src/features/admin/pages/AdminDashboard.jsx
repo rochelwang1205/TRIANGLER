@@ -8,6 +8,7 @@ import AccountHeader from '@/components/AccountHeader';
 import KpiCard from '@/features/admin/components/KpiCard';
 import ManagementTiles from '@/features/admin/components/ManagementTiles';
 import { ORDER_STATUS_LABELS } from '@/features/courses/constants/courseStatus';
+import { ListSkeleton } from '@/components/Skeleton';
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
@@ -72,7 +73,7 @@ export default function AdminDashboard() {
             <h3>平台數據 — 近 30 天</h3>
           </div>
           {statsPending ? (
-            <p>載入中...</p>
+            <ListSkeleton rows={2} />
           ) : (
             <div className="kpi-grid">
               <KpiCard label="網站總造訪次數" value={stats?.totalVisits ?? 0} />

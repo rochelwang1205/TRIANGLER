@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CourseCardRecommend } from '@/features/courses/components/CourseCardWide';
+import { resolveCourses } from '@/features/courses/utils/courseImages';
 import { getRecommendResults } from '../utils/recommendStorage';
 
 export default function RecommendResult() {
   const [courses, setCourses] = useState([]);
 
   useEffect(() => {
-    setCourses(getRecommendResults());
+    setCourses(resolveCourses(getRecommendResults()));
   }, []);
 
   return (

@@ -1,3 +1,5 @@
+import { recommendCourses } from '@/features/recommend/utils/recommendCourses';
+
 const USERS_KEY = 'triangle_mock_users';
 const PROFILES_KEY = 'triangle_profiles';
 const ORDERS_KEY = 'triangle_orders';
@@ -228,7 +230,8 @@ function filterCourses(courses, params = {}, options = {}) {
     result = result.filter(
       (course) =>
         course.title.toLowerCase().includes(keyword) ||
-        course.author.toLowerCase().includes(keyword)
+        course.author.toLowerCase().includes(keyword) ||
+        course.dept.toLowerCase().includes(keyword)
     );
   }
   if (params._sort) {
@@ -370,7 +373,7 @@ export const staticApi = {
   async submitRecommend(answers) {
     if (!answers?.length) throw new Error('請提供測驗答案');
     const db = await loadDb();
-    return { courses: db.recommendResults };
+    return { courses: recommendCourses(getMutableCourses(db), answers) };
   },
 
   async login(account, password) {

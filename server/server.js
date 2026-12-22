@@ -15,6 +15,7 @@ import {
   createNotification,
   buildDefaultCourseDetail,
 } from './helpers.js';
+import { recommendCourses } from '../src/features/recommend/utils/recommendCourses.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = 3001;
@@ -220,7 +221,7 @@ app.post('/api/recommend', (req, res) => {
   if (!answers || !Array.isArray(answers) || answers.length === 0) {
     return res.status(400).json({ message: '請提供測驗答案' });
   }
-  res.json({ courses: db.get('recommendResults').value() });
+  res.json({ courses: recommendCourses(db.get('courses').value(), answers) });
 });
 
 app.get('/api/cart', (req, res) => {
@@ -469,7 +470,8 @@ app.get('/api/courses', (req, res) => {
     courses = courses.filter(
       (course) =>
         course.title.toLowerCase().includes(keyword) ||
-        course.author.toLowerCase().includes(keyword)
+        course.author.toLowerCase().includes(keyword) ||
+        course.dept.toLowerCase().includes(keyword)
     );
   }
   res.json(courses);

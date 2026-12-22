@@ -1,0 +1,60 @@
+.skeleton {
+  border-radius: 8px;
+  background: linear-gradient(90deg, #E3DEF0 25%, #F3F0F9 50%, #E3DEF0 75%);
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.4s linear infinite;
+}
+
+@keyframes skeleton-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: 0 0; }
+}
+
+.skeleton-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-width: 800px;
+  margin: 1rem auto;
+
+  &__row {
+    height: 72px;
+  }
+}
+
+.skeleton-card {
+  background: #fff;
+  border: 2px solid #D6D1E8;
+  border-radius: 12px;
+  padding-bottom: 1rem;
+  overflow: hidden;
+
+  &__image {
+    aspect-ratio: 1;
+    border-radius: 0;
+  }
+
+  &__line {
+    height: 1rem;
+    margin: 1rem 1rem 0;
+
+    &--short {
+      width: 45%;
+    }
+  }
+}
+
+// 圖片載入前的底色
+.course-card__image,
+.course-card-row__image,
+.course-card-wide__image,
+.course-card-recommend__image,
+.course-hero__image {
+  background: #EDE9F7;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}

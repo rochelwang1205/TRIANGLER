@@ -4,6 +4,7 @@ import { MdDeleteOutline } from 'react-icons/md';
 import { useCart, CART_MAX } from '../context/CartContext';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import AuthLoginModal from '@/features/auth/components/AuthLoginModal';
+import { ListSkeleton } from '@/components/Skeleton';
 
 export default function Cart() {
   const { items, removeItem, total, isFull, loading } = useCart();
@@ -35,7 +36,7 @@ export default function Cart() {
 
         <div className="cart-box">
           {loading ? (
-            <p className="cart-box__empty">載入中...</p>
+            <ListSkeleton rows={2} />
           ) : items.length === 0 ? (
             <p className="cart-box__empty">還沒有加入任何課程~</p>
           ) : (
