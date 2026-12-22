@@ -130,24 +130,6 @@ export function computeAdminStats(orders, platformStats = {}, periodDays = 30) {
   };
 }
 
-export function createNotification(db, { userId, type, title, message }) {
-  const notifications = db.get('notifications').value() ?? [];
-  const id = notifications.length
-    ? Math.max(...notifications.map((n) => n.id)) + 1
-    : 1;
-  const notification = {
-    id,
-    userId,
-    type,
-    title,
-    message,
-    read: false,
-    createdAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
-  };
-  db.get('notifications').push(notification).write();
-  return notification;
-}
-
 export const COURSE_STATUS_LABELS = {
   draft: '草稿',
   pending_review: '審核中',

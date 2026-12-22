@@ -1,6 +1,8 @@
 import { recommendCourses } from '@/features/recommend/utils/recommendCourses';
 import { saveLocalMedia } from '@/lib/media/localMedia';
+import { isLive } from './services/common';
 import * as learning from './services/learning';
+import * as platform from './services/platform';
 import * as teaching from './services/teaching';
 
 const USERS_KEY = 'triangle_mock_users';
@@ -213,7 +215,7 @@ function filterCourses(courses, params = {}, options = {}) {
   const { includeUnpublished = false } = options;
 
   if (!includeUnpublished && !params.status) {
-    result = result.filter((course) => course.status === 'published');
+    result = result.filter((course) => isLive(course));
   }
   if (params.status) {
     result = result.filter((course) => course.status === params.status);
@@ -376,7 +378,7 @@ export const staticApi = {
     if (!course) throw new Error('找不到課程');
     const isOwner = user?.role === 'teacher' && course.teacherId === user.id;
     const isAdmin = user?.role === 'admin';
-    if (course.status !== 'published' && !isOwner && !isAdmin) {
+    if (!isLive(course) && !isOwner && !isAdmin) {
       throw new Error('找不到課程');
     }
     const detail = db.courseDetails?.find((item) => item.courseId === Number(id));
@@ -499,7 +501,7 @@ export const staticApi = {
     const db = await loadDb();
     const courses = getMutableCourses(db);
     const course = courses.find((item) => item.id === Number(courseId));
-    if (!course) throw new Error('找不到課程');
+    if (!course || !isLive(course)) throw new Error('找不到課程');
 
     const prev = this._readCart();
     if (prev.some((item) => item.id === course.id)) throw new Error('此課程已在購物車中');
@@ -602,11 +604,13 @@ export const staticApi = {
     return { savedCourses: profile.savedCourses };
   },
 
-  async purchase() {
+  async purchase(paymentMethodId) {
     const user = requireUser();
     const db = await loadDb();
     const items = this._readCart();
     if (!items.length) throw new Error('購物車是空的');
+
+    const paymentMethod = platform.findPaymentMethod(await getStore(), paymentMethodId).name;
 
     const orders = getOrders(db);
     const profiles = getProfiles(db);
@@ -622,6 +626,7 @@ export const staticApi = {
         title: course?.title || item.title,
         price: item.price,
         status: 'completed',
+        paymentMethod,
         date: new Date().toISOString().slice(0, 10),
       };
       orders.push(order);
@@ -846,38 +851,12 @@ export const staticApi = {
     return courses.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   },
 
-  async reviewAdminCourse(id, { action, reason }) {
-    const user = requireUser();
-    if (user.role !== 'admin') throw new Error('權限不足');
-    const db = await loadDb();
-    const courses = getMutableCourses(db);
-    const index = courses.findIndex((c) => c.id === Number(id));
-    if (index === -1) throw new Error('找不到課程');
-    if (courses[index].status !== 'pending_review') throw new Error('此課程不在待審核狀態');
+  async reviewAdminCourse(id, data) {
+    return platform.reviewCourse(await getStore(), getCurrentUser(), id, data);
+  },
 
-    const newStatus = action === 'approve' ? 'published' : 'rejected';
-    courses[index] = { ...courses[index], status: newStatus };
-    saveCourses(courses);
-
-    if (action === 'approve') {
-      const details = db.courseDetails ?? [];
-      if (!details.some((d) => d.courseId === courses[index].id)) {
-        db.courseDetails = [...details, buildDefaultCourseDetail(courses[index])];
-      }
-    }
-
-    const notifications = getNotifications(db);
-    addNotification(notifications, {
-      userId: courses[index].teacherId,
-      type: 'course_review_result',
-      title: action === 'approve' ? '課程審核通過' : '課程審核未通過',
-      message:
-        action === 'approve'
-          ? `「${courses[index].title}」已通過審核並上架。`
-          : `「${courses[index].title}」未通過審核。${reason ? `原因：${reason}` : ''}`,
-    });
-    saveNotifications(notifications);
-    return courses[index];
+  async updateCourseListing(id, data) {
+    return platform.updateListing(await getStore(), getCurrentUser(), id, data);
   },
 
   async getAdminOrders() {
@@ -920,49 +899,71 @@ export const staticApi = {
     return safeUser;
   },
 
+  async getTags() {
+    return platform.getTags(await getStore());
+  },
+
+  async createTag(data) {
+    return platform.createTag(await getStore(), getCurrentUser(), data);
+  },
+
+  async updateTag(id, data) {
+    return platform.updateTag(await getStore(), getCurrentUser(), id, data);
+  },
+
+  async deleteTag(id) {
+    return platform.deleteTag(await getStore(), getCurrentUser(), id);
+  },
+
+  async getAnnouncements() {
+    return platform.getAnnouncements(await getStore(), getCurrentUser());
+  },
+
+  async createAnnouncement(data) {
+    return platform.createAnnouncement(await getStore(), getCurrentUser(), data);
+  },
+
+  async updateAnnouncement(id, data) {
+    return platform.updateAnnouncement(await getStore(), getCurrentUser(), id, data);
+  },
+
+  async publishAnnouncement(id) {
+    return platform.publishAnnouncement(await getStore(), getCurrentUser(), id);
+  },
+
+  async deleteAnnouncement(id) {
+    return platform.deleteAnnouncement(await getStore(), getCurrentUser(), id);
+  },
+
+  async getPaymentMethods() {
+    return platform.getPaymentMethods(await getStore());
+  },
+
+  async getAdminPaymentMethods() {
+    return platform.getAllPaymentMethods(await getStore(), getCurrentUser());
+  },
+
+  async updatePaymentMethod(id, data) {
+    return platform.updatePaymentMethod(await getStore(), getCurrentUser(), id, data);
+  },
+
+  async getActiveAds() {
+    return platform.getActiveAds(await getStore());
+  },
+
   async getAdminAds() {
-    const user = requireUser();
-    if (user.role !== 'admin') throw new Error('權限不足');
-    const db = await loadDb();
-    return getAds(db);
+    return platform.getAllAds(await getStore(), getCurrentUser());
   },
 
   async createAdminAd(data) {
-    const user = requireUser();
-    if (user.role !== 'admin') throw new Error('權限不足');
-    const db = await loadDb();
-    const ads = getAds(db);
-    const newAd = {
-      id: ads.length ? Math.max(...ads.map((a) => a.id)) + 1 : 1,
-      title: data.title,
-      image: data.image || '/images/courses/hot-1.png',
-      link: data.link || '/',
-      active: data.active !== false,
-      sortOrder: data.sortOrder ?? ads.length + 1,
-    };
-    ads.push(newAd);
-    saveAds(ads);
-    return newAd;
+    return platform.createAd(await getStore(), getCurrentUser(), data);
   },
 
   async updateAdminAd(id, data) {
-    const user = requireUser();
-    if (user.role !== 'admin') throw new Error('權限不足');
-    const db = await loadDb();
-    const ads = getAds(db);
-    const index = ads.findIndex((a) => a.id === Number(id));
-    if (index === -1) throw new Error('找不到廣告');
-    ads[index] = { ...ads[index], ...data };
-    saveAds(ads);
-    return ads[index];
+    return platform.updateAd(await getStore(), getCurrentUser(), id, data);
   },
 
   async deleteAdminAd(id) {
-    const user = requireUser();
-    if (user.role !== 'admin') throw new Error('權限不足');
-    const db = await loadDb();
-    const ads = getAds(db).filter((a) => a.id !== Number(id));
-    saveAds(ads);
-    return { message: '已刪除' };
+    return platform.deleteAd(await getStore(), getCurrentUser(), id);
   },
 };

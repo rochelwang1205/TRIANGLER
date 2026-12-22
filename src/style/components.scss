@@ -255,3 +255,14 @@
     color: #555;
   }
 }
+
+.tag {
+  &--purple { background: #E1D5F7; color: #2F1769; }
+  &--green { background: #C8E6C9; color: #1B5E20; }
+  &--red { background: #FFD9D9; color: #A31515; }
+}
+
+.payment-radio__note {
+  display: block;
+  color: #666;
+}

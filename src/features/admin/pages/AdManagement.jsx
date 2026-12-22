@@ -7,6 +7,8 @@ import {
   useUpdateAdminAd,
   useDeleteAdminAd,
 } from '@/features/admin/api/useAdmin';
+import ImageField from '@/components/ImageField';
+import { resolveCourseImage } from '@/features/courses/utils/courseImages';
 import { ListSkeleton } from '@/components/Skeleton';
 
 export default function AdManagement() {
@@ -53,24 +55,34 @@ export default function AdManagement() {
         <h1 className="page-title">廣告管理</h1>
         <Link to="/admin" className="back-link">← 返回管理後台</Link>
 
-        <button type="button" className="btn-primary" onClick={() => setShowForm(!showForm)}>
-          {showForm ? '取消' : '新增廣告'}
-        </button>
+        <div className="admin-toolbar">
+          <button type="button" className="btn-primary" onClick={() => setShowForm(!showForm)}>
+            {showForm ? '取消' : '新增廣告'}
+          </button>
+        </div>
+        <p className="course-editor__hint">啟用中的廣告會依順序顯示在首頁。</p>
 
         {showForm && (
           <form className="ad-form" onSubmit={handleCreate}>
             <input
               placeholder="標題"
+              aria-label="標題"
               value={form.title}
               onChange={(e) => setForm({ ...form, title: e.target.value })}
               required
             />
             <input
-              placeholder="連結"
+              placeholder="連結（/explore 或 https://…）"
+              aria-label="連結"
               value={form.link}
               onChange={(e) => setForm({ ...form, link: e.target.value })}
             />
-            <button type="submit" className="btn-primary btn-primary--sm">建立</button>
+            <ImageField
+              label="廣告圖片"
+              image={form.image}
+              onChange={(image) => setForm((prev) => ({ ...prev, image }))}
+            />
+            <button type="submit" className="btn-primary btn-primary--sm" disabled={createAd.isPending}>建立</button>
           </form>
         )}
 
@@ -79,7 +91,8 @@ export default function AdManagement() {
         <div className="ad-list">
           {ads?.map((ad) => (
             <div key={ad.id} className="ad-item">
-              <div>
+              <img className="ad-item__image" src={resolveCourseImage(ad.image)} alt="" />
+              <div className="ad-item__text">
                 <strong>{ad.title}</strong>
                 <p>{ad.link}</p>
               </div>
@@ -88,7 +101,7 @@ export default function AdManagement() {
                   {ad.active ? '啟用' : '停用'}
                 </span>
                 <button type="button" className="btn-outline btn-outline--sm" onClick={() => handleToggle(ad)}>
-                  切換
+                  {ad.active ? '停用' : '啟用'}
                 </button>
                 <button type="button" className="btn-outline btn-outline--sm" onClick={() => handleDelete(ad.id)}>
                   刪除

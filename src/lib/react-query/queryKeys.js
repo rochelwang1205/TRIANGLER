@@ -5,6 +5,9 @@ export const queryKeys = {
     detail: (id) => ['courses', 'detail', id],
   },
   themes: ['themes'],
+  tags: ['tags'],
+  ads: ['ads'],
+  paymentMethods: ['paymentMethods'],
   popularSearches: ['popularSearches'],
   testimonials: ['testimonials'],
   faq: ['faq'],
@@ -24,5 +27,7 @@ export const queryKeys = {
     orders: ['admin', 'orders'],
     users: ['admin', 'users'],
     ads: ['admin', 'ads'],
+    announcements: ['admin', 'announcements'],
+    paymentMethods: ['admin', 'paymentMethods'],
   },
 };

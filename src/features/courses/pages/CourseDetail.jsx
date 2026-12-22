@@ -8,6 +8,7 @@ import { useCourse, useCourses, useToggleLike } from '@/features/courses/api/use
 import { useProfile } from '@/features/profile/api/useProfile';
 import { useCart } from '@/features/cart/context/CartContext';
 import { useAuth } from '@/features/auth/context/AuthContext';
+import CourseTags from '../components/CourseTags';
 import CourseCard from '../components/CourseCard';
 import SearchFilter from '../components/SearchFilter';
 import AuthLoginModal from '@/features/auth/components/AuthLoginModal';
@@ -112,6 +113,7 @@ export default function CourseDetail() {
             <div className="course-hero__tags">
               <span className="tag tag--yellow">{course.courseType || '影音課'}</span>
               <span className="tag tag--blue">{course.level}</span>
+              <CourseTags ids={course.tagIds} />
             </div>
             <p className="course-hero__author">{course.author}</p>
             <p className="course-hero__dept">{course.dept}</p>

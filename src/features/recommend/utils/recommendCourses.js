@@ -1,5 +1,7 @@
 // 依測驗答案為課程評分。前端 static 模式與 server/server.js 共用，因此不使用 @ 別名。
 // Q1 年齡與 Q6 每週時數目前沒有對應的課程欄位，不列入計分。
+import { isLive } from '../../../lib/api/services/common.js';
+
 const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 
 const QUESTION = { LEVEL: 2, REASON: 3, SKILL: 4, STYLE: 5 };
@@ -41,7 +43,7 @@ export function recommendCourses(courses, answers, limit = 4) {
   );
 
   return courses
-    .filter((course) => course.status === 'published')
+    .filter((course) => isLive(course))
     .map((course) => ({ course, score: scoreCourse(course, selected) }))
     .sort((a, b) => b.score - a.score || b.course.students - a.course.students)
     .slice(0, limit)

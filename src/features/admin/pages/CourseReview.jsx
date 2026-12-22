@@ -4,25 +4,23 @@ import { useAuth } from '@/features/auth/context/AuthContext';
 import { useAdminCourses, useReviewCourse } from '@/features/admin/api/useAdmin';
 import { COURSE_STATUS_LABELS } from '@/features/courses/constants/courseStatus';
 import { resolveCourseImage } from '@/features/courses/utils/courseImages';
+import CourseTags from '@/features/courses/components/CourseTags';
+import PublishTime from '@/features/courses/components/PublishTime';
+import ListingModal from '../components/ListingModal';
 import ModalOverlay from '@/components/ModalOverlay';
 import { ListSkeleton } from '@/components/Skeleton';
 
+const LISTS = { pending_review: '待審核', published: '已核准' };
+
 export default function CourseReview() {
   const { isAdmin } = useAuth();
-  const { data: courses, isPending } = useAdminCourses({ status: 'pending_review' }, { enabled: isAdmin });
+  const [status, setStatus] = useState('pending_review');
+  const { data: courses, isPending } = useAdminCourses({ status }, { enabled: isAdmin });
+  const [listingTarget, setListingTarget] = useState(null);
+  const [message, setMessage] = useState(null);
   const reviewCourse = useReviewCourse();
   const [rejectTarget, setRejectTarget] = useState(null);
   const [rejectReason, setRejectReason] = useState('');
-
-  const handleApprove = async (id) => {
-    if (!window.confirm('確定核准此課程？')) return;
-    try {
-      await reviewCourse.mutateAsync({ id, action: 'approve' });
-      alert('已核准上架');
-    } catch (err) {
-      alert(err.message);
-    }
-  };
 
   const openRejectModal = (course) => {
     setRejectTarget(course);
@@ -42,7 +40,7 @@ export default function CourseReview() {
         action: 'reject',
         reason: rejectReason.trim() || undefined,
       });
-      alert('已退回');
+      setMessage('已退回課程，老師會收到通知');
       closeRejectModal();
     } catch (err) {
       alert(err.message);
@@ -63,8 +61,23 @@ export default function CourseReview() {
         <h1 className="page-title">課程審核</h1>
         <Link to="/admin" className="back-link">← 返回管理後台</Link>
 
+        <div className="admin-toolbar">
+          {Object.entries(LISTS).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              className={status === value ? 'btn-primary btn-primary--sm' : 'btn-outline btn-outline--sm'}
+              aria-pressed={status === value}
+              onClick={() => { setStatus(value); setMessage(null); }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {message && <p className="settings-message" role="status">{message}</p>}
+
         {isPending && <ListSkeleton />}
-        {!isPending && courses?.length === 0 && <p>目前沒有待審核的課程</p>}
+        {!isPending && courses?.length === 0 && <p>目前沒有{LISTS[status]}的課程</p>}
 
         <div className="review-list">
           {courses?.map((course) => (
@@ -77,23 +90,27 @@ export default function CourseReview() {
                 <span className={`status-tag status-tag--${course.status}`}>
                   {COURSE_STATUS_LABELS[course.status]}
                 </span>
+                <PublishTime course={course} />
+                <div className="review-list__tags"><CourseTags ids={course.tagIds} /></div>
                 <div className="review-card__actions">
                   <button
                     type="button"
                     className="btn-primary btn-primary--sm"
-                    disabled={reviewCourse.isPending}
-                    onClick={() => handleApprove(course.id)}
+                    onClick={() => { setListingTarget(course); setMessage(null); }}
                   >
-                    核准
+                    {status === 'pending_review' ? '核准' : '上架設定'}
                   </button>
-                  <button
-                    type="button"
-                    className="btn-outline btn-outline--sm"
-                    disabled={reviewCourse.isPending}
-                    onClick={() => openRejectModal(course)}
-                  >
-                    退回
-                  </button>
+                  {status === 'pending_review' && (
+                    <button
+                      type="button"
+                      className="btn-outline btn-outline--sm"
+                      disabled={reviewCourse.isPending}
+                      onClick={() => openRejectModal(course)}
+                    >
+                      退回
+                    </button>
+                  )}
+                  <Link to={`/learn/${course.id}`} className="btn-outline btn-outline--sm">預覽課程</Link>
                 </div>
               </div>
             </div>
@@ -101,6 +118,13 @@ export default function CourseReview() {
         </div>
       </div>
 
+      {listingTarget && (
+        <ListingModal
+          course={listingTarget}
+          onClose={() => setListingTarget(null)}
+          onSaved={() => { setListingTarget(null); setMessage('設定完成'); }}
+        />
+      )}
       <ModalOverlay show={Boolean(rejectTarget)} onClose={closeRejectModal} size="sm">
         <div className="reject-modal">
           <h5>退回課程</h5>

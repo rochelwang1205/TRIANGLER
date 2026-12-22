@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import CourseTags from './CourseTags';
 
 export default function CourseCard({ course }) {
   return (
@@ -11,6 +12,7 @@ export default function CourseCard({ course }) {
         <div className="course-card__tags">
           <span className="tag tag--yellow">{course.type || course.tag}</span>
           <span className="tag tag--blue">{course.level}</span>
+          <CourseTags ids={course.tagIds} />
         </div>
         <p className="course-card__author">{course.author}</p>
         <p className="course-card__dept">{course.dept}</p>

@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { api } from '@/lib/api/api';
 import VideoPlayer from '@/components/VideoPlayer';
-import { checkVideoFile, readVideoDuration, VIDEO_ACCEPT } from '../utils/mediaFiles';
+import { checkVideoFile, readVideoDuration, VIDEO_ACCEPT } from '@/lib/media/mediaFiles';
 
 export default function VideoField({ label, url, onChange, onBusy }) {
   const id = useId();

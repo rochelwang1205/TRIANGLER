@@ -2,22 +2,15 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useQuery } from '@tanstack/react-query';
 import { MdDeleteOutline } from 'react-icons/md';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import LoadingScreen from '@/components/LoadingScreen';
 import AuthLoginModal from '@/features/auth/components/AuthLoginModal';
+import { api } from '@/lib/api/api';
+import { queryKeys } from '@/lib/react-query/queryKeys';
 import { checkoutSchema } from '@/lib/validation/schemas';
-
-const PAYMENT_METHODS = [
-  '信用卡一次付清',
-  '信用卡分期',
-  'Web ATM',
-  'ATM 轉帳',
-  '銀聯卡',
-  '超商代碼',
-  'LINE Pay',
-];
 
 function FieldError({ message }) {
   return message ? <p className="auth-error">{message}</p> : null;
@@ -27,7 +20,12 @@ export default function Checkout() {
   const { items, removeItem, total, loading } = useCart();
   const { isLoggedIn } = useAuth();
   const navigate = useNavigate();
-  const [method, setMethod] = useState(PAYMENT_METHODS[0]);
+  const { data: methods = [], isPending: methodsPending, error: methodsError } = useQuery({
+    queryKey: queryKeys.paymentMethods,
+    queryFn: () => api.getPaymentMethods(),
+  });
+  const [methodId, setMethodId] = useState(null);
+  const method = methods.find((item) => item.id === methodId) ?? methods[0];
   const [showLogin, setShowLogin] = useState(false);
   const {
     register,
@@ -44,7 +42,7 @@ export default function Checkout() {
     }
   }, [isLoggedIn]);
 
-  if (loading) {
+  if (loading || methodsPending) {
     return (
       <main className="checkout-page">
         <LoadingScreen />
@@ -69,7 +67,7 @@ export default function Checkout() {
       setShowLogin(true);
       return;
     }
-    navigate('/checkout/processing');
+    navigate('/checkout/processing', { state: { paymentMethodId: method.id } });
   };
 
   if (!isLoggedIn) {
@@ -89,7 +87,18 @@ export default function Checkout() {
     );
   }
 
-  const requiresCard = method.startsWith('信用卡');
+  if (methodsError || !method) {
+    return (
+      <main className="checkout-page">
+        <div className="container text-center">
+          <h1 className="page-title">結帳</h1>
+          <p>付款方式載入失敗，請重新整理頁面。</p>
+        </div>
+      </main>
+    );
+  }
+
+  const { requiresCard } = method;
 
   return (
     <main className="checkout-page">
@@ -123,10 +132,19 @@ export default function Checkout() {
             <form onSubmit={requiresCard ? handleSubmit(onSubmit) : (e) => { e.preventDefault(); onSubmit(); }}>
               <div className="checkout-payment__methods">
                 <h6>付款方式</h6>
-                {PAYMENT_METHODS.map((m) => (
-                  <label key={m} className="payment-radio">
-                    <input type="radio" name="method" value={m} checked={method === m} onChange={() => setMethod(m)} />
-                    {m}
+                {methods.map((item) => (
+                  <label key={item.id} className="payment-radio">
+                    <input
+                      type="radio"
+                      name="method"
+                      value={item.id}
+                      checked={method.id === item.id}
+                      onChange={() => setMethodId(item.id)}
+                    />
+                    <span>
+                      {item.name}
+                      {item.note && <small className="payment-radio__note">{item.note}</small>}
+                    </span>
                   </label>
                 ))}
               </div>

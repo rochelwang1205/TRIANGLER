@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { resolveCourseImage } from '@/features/courses/utils/courseImages';
-import { createCover, IMAGE_ACCEPT } from '../utils/mediaFiles';
+import { createCover, IMAGE_ACCEPT } from '@/lib/media/mediaFiles';
 
-export default function CoverField({ image, onChange, label = '課程封面' }) {
+export default function ImageField({ image, onChange, label }) {
+  const id = useId();
   const [error, setError] = useState(null);
 
   const handleFile = async (event) => {
@@ -19,9 +20,9 @@ export default function CoverField({ image, onChange, label = '課程封面' }) 
 
   return (
     <div className="course-editor__field">
-      <label htmlFor="cover">{label}</label>
+      <label htmlFor={id}>{label}</label>
       {image && <img className="course-editor__cover" src={resolveCourseImage(image)} alt={`目前的${label}`} />}
-      <input id="cover" type="file" accept={IMAGE_ACCEPT} onChange={handleFile} />
+      <input id={id} type="file" accept={IMAGE_ACCEPT} onChange={handleFile} />
       {error && <p className="inquiry-form__error" role="alert">{error}</p>}
     </div>
   );

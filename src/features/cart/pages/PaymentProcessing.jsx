@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '@/features/auth/context/AuthContext';
@@ -9,19 +9,20 @@ import { queryKeys } from '@/lib/react-query/queryKeys';
 
 export default function PaymentProcessing() {
   const navigate = useNavigate();
+  const paymentMethodId = useLocation().state?.paymentMethodId;
   const queryClient = useQueryClient();
   const { clearCart } = useCart();
   const { isLoggedIn } = useAuth();
 
   useEffect(() => {
-    if (!isLoggedIn) {
+    if (!isLoggedIn || !paymentMethodId) {
       navigate('/cart', { replace: true });
       return undefined;
     }
 
     const timer = setTimeout(async () => {
       try {
-        await api.purchase();
+        await api.purchase(paymentMethodId);
         await clearCart();
         queryClient.invalidateQueries({ queryKey: queryKeys.profile });
         navigate('/checkout/success', { replace: true });
@@ -31,7 +32,7 @@ export default function PaymentProcessing() {
     }, 2000);
 
     return () => clearTimeout(timer);
-  }, [navigate, clearCart, isLoggedIn, queryClient]);
+  }, [navigate, clearCart, isLoggedIn, paymentMethodId, queryClient]);
 
   return (
     <main className="payment-status-page">

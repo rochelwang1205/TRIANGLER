@@ -52,3 +52,9 @@ export function notify(store, { userId, type, title, message, link }) {
     },
   ]);
 }
+
+// 核准後可設定未來的上架時間，時間到之前不對外顯示
+export function isLive(course, now = Date.now()) {
+  if (course.status !== 'published') return false;
+  return !course.publishAt || new Date(course.publishAt).getTime() <= now;
+}

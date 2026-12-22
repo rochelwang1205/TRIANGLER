@@ -40,6 +40,9 @@ export default function OrderManagement() {
                 <p className="admin-order-card__id">{order.id}</p>
                 <p className="admin-order-card__title">{order.title}</p>
                 <p className="admin-order-card__user">用戶 ID：{order.userId}</p>
+                {order.paymentMethod && (
+                  <p className="admin-order-card__user">付款方式：{order.paymentMethod}</p>
+                )}
               </div>
               <div className="admin-order-card__meta">
                 <strong>${order.price.toLocaleString()}</strong>
