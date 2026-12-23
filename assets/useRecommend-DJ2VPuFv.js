@@ -1,1 +1,0 @@
-import{p as n,D as t,n as e,q as i}from"./index-BuHCIh_-.js";function r(u={}){return n({queryKey:i.quiz,queryFn:()=>e.getQuizQuestions(),...u})}function a(u={}){return t({mutationFn:s=>e.submitRecommend(s),...u})}export{a,r as u};
