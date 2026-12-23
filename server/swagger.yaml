@@ -681,6 +681,78 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /learning/{courseId}/discussions/{discussionId}/replies:
+    post:
+      tags: [Learning]
+      summary: 回覆留言
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: courseId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: discussionId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                text:
+                  type: string
+      responses:
+        '201':
+          description: 成功
+        'default':
+          description: 失敗
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /teacher/courses/{id}/reviews:
+    get:
+      tags: [Teacher]
+      summary: 取得課程評價與平均分數
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 成功
+        'default':
+          description: 失敗
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /media:
+    post:
+      tags: [Teacher]
+      summary: 上傳影片（request body 為 MP4 或 WebM 檔案，最大 200 MB）
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
+          description: 成功
+        'default':
+          description: 失敗
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /quizQuestions:
     get:
       tags: [Recommend]

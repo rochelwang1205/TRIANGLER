@@ -31,6 +31,16 @@ export default function TeacherCourseCard({ course, onSubmit, submitting }) {
           <Link to={`/teacher/courses/${course.id}/students`} className="btn-outline btn-outline--sm">
             學生名單
           </Link>
+          {course.status === 'published' && (
+            <>
+              <Link to={`/teacher/courses/${course.id}/reviews`} className="btn-outline btn-outline--sm">
+                課程評價
+              </Link>
+              <Link to={`/learn/${course.id}#discussion`} className="btn-outline btn-outline--sm">
+                課程留言
+              </Link>
+            </>
+          )}
           {canSubmit && (
             <button
               type="button"

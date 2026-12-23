@@ -53,3 +53,12 @@ export function useCreateDiscussion(courseId) {
       queryClient.invalidateQueries({ queryKey: queryKeys.discussions(courseId) }),
   });
 }
+
+export function useAddReply(courseId) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ discussionId, text }) => api.addReply(courseId, discussionId, { text }),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: queryKeys.discussions(courseId) }),
+  });
+}

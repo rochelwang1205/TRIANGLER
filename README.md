@@ -71,7 +71,8 @@
 
 **老師**
 - 老師中心 `/teacher`：帳戶資料、課程管理列表
-- 建立/編輯課程、提交審核、查看學生名單與進度
+- 建立/編輯課程（封面、預覽影片、章節影片）、提交審核、查看學生名單與進度
+- 查看課程評價、在討論區回覆學生留言
 
 **管理員**
 - 管理後台 `/admin`：近 30 天 KPI、平台管理入口、近期訂單
@@ -83,6 +84,7 @@
 
 ### The following goals
 
+- ✅ 2026/12/22 老師端：上傳封面與章節影片、回覆留言、查看課程評價（2C-3、2C-4）
 - ✅ 2026/12/22 學生端：單元影片學習頁、課程評價、討論區（2A-7-1）
 - ✅ 2026/08/01 多角色 RBAC（student / teacher / admin）+ ProtectedRoute + 角色導向登入
 - ✅ 2026/08/01 老師端：課程建立/編輯/提交審核、學生名單（2C wireframe）
@@ -107,6 +109,11 @@ GitHub Pages 使用 **static 模式**，不需額外後端或資料庫即可 dem
 ```bash
 npm run deploy   # build + 同步 db.json + 部署至 gh-pages
 ```
+
+### Course videos
+
+- static 模式：老師上傳的影片存在瀏覽器的 IndexedDB，只有同一台裝置看得到
+- server 模式：影片存在 `server/uploads/`（不進版控）
 
 ### Images
 

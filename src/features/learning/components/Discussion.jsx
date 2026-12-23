@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ListSkeleton } from '@/components/Skeleton';
 import { ROLE_LABELS } from '@/features/auth/constants/roles';
-import { useCreateDiscussion, useDiscussions } from '../api/useLearning';
+import { useAddReply, useCreateDiscussion, useDiscussions } from '../api/useLearning';
 
 const GUIDELINES = [
   '請描述你遇到的問題，並附上相關的句子或題目。',
@@ -76,6 +76,56 @@ function QuestionForm({ courseId, lesson, onClose, onSent }) {
   );
 }
 
+function ReplyForm({ courseId, discussionId }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+  const [error, setError] = useState(null);
+  const addReply = useAddReply(courseId);
+
+  if (!open) {
+    return (
+      <button type="button" className="auth-link discussion-post__reply" onClick={() => setOpen(true)}>
+        回覆
+      </button>
+    );
+  }
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    setError(null);
+    try {
+      await addReply.mutateAsync({ discussionId, text });
+      setText('');
+      setOpen(false);
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  return (
+    <form className="discussion-form discussion-form--reply" onSubmit={handleSubmit}>
+      <label htmlFor={`reply-${discussionId}`}>回覆內容</label>
+      <textarea
+        id={`reply-${discussionId}`}
+        rows={3}
+        maxLength={1000}
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        autoFocus
+      />
+      {error && <p className="inquiry-form__error" role="alert">{error}</p>}
+      <div className="discussion-form__actions">
+        <button type="submit" className="btn-primary btn-primary--sm" disabled={addReply.isPending}>
+          送出回覆
+        </button>
+        <button type="button" className="btn-outline btn-outline--sm" onClick={() => setOpen(false)}>
+          取消
+        </button>
+      </div>
+    </form>
+  );
+}
+
 export default function Discussion({ courseId, lesson }) {
   const { data: posts, isPending, error } = useDiscussions(courseId);
   const [asking, setAsking] = useState(false);
@@ -115,6 +165,7 @@ export default function Discussion({ courseId, lesson }) {
               {post.replies.map((reply) => <Post key={reply.id} post={reply} />)}
             </div>
           )}
+          <ReplyForm courseId={courseId} discussionId={post.id} />
         </Post>
       ))}
     </section>

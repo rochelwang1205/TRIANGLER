@@ -299,10 +299,82 @@
 
   &__actions {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.75rem;
     margin-top: 1.5rem;
   }
 }
+
+.course-editor {
+  &__hint {
+    margin: 0 0 1rem;
+    font-size: 0.85rem;
+    color: #555;
+  }
+
+  &__cover {
+    display: block;
+    width: 240px;
+    max-width: 100%;
+    margin-bottom: 0.5rem;
+    border-radius: 8px;
+  }
+
+  &__video {
+    margin-top: 0.5rem;
+
+    video {
+      display: block;
+      width: 100%;
+      max-width: 360px;
+      margin-bottom: 0.5rem;
+      background: #12082B;
+      border-radius: 8px;
+    }
+  }
+
+  &__chapters {
+    margin-bottom: 1.5rem;
+
+    legend {
+      font-size: 1rem;
+      font-weight: 700;
+    }
+  }
+
+  &__chapter {
+    margin-bottom: 1rem;
+    padding: 1rem;
+    background: #F3F0FA;
+    border-radius: 8px;
+  }
+
+  &__chapter-head {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+
+    strong { margin-right: auto; }
+  }
+}
+
+.course-reviews {
+  &__title {
+    margin-bottom: 1rem;
+    font-size: 1.25rem;
+    font-weight: 700;
+  }
+
+  &__summary {
+    grid-template-columns: repeat(3, 1fr);
+    margin-bottom: 1.5rem;
+  }
+
+  &__item > div:first-child { flex: 1 1 240px; }
+}
+
+.course-preview { max-width: 720px; }
 
 // Review list
 .review-list {

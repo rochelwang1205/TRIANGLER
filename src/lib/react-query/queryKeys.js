@@ -15,6 +15,7 @@ export const queryKeys = {
   discussions: (courseId) => ['discussions', Number(courseId)],
   teacher: {
     courses: (userId) => ['teacher', 'courses', userId ?? 'guest'],
+    reviews: (id) => ['teacher', 'reviews', id],
     students: (id) => ['teacher', 'students', id],
   },
   admin: {

@@ -9,7 +9,7 @@ import LessonPlayer from '../components/LessonPlayer';
 import ReviewModal from '../components/ReviewModal';
 import { useLearning, useSaveProgress } from '../api/useLearning';
 
-function LessonList({ units, lessons, currentId, completed, onSelect }) {
+function LessonList({ units, lessons, currentId, completed, showStatus, onSelect }) {
   return (
     <nav className="lesson-list" aria-label="課程章節">
       {units.map((unit) => {
@@ -28,11 +28,8 @@ function LessonList({ units, lessons, currentId, completed, onSelect }) {
                   aria-current={lesson.id === currentId ? 'true' : undefined}
                   onClick={() => onSelect(lesson.id)}
                 >
-                  {done ? (
-                    <MdCheckCircle size={20} aria-label="已完成" />
-                  ) : (
-                    <MdRadioButtonUnchecked size={20} aria-label="未完成" />
-                  )}
+                  {showStatus && done && <MdCheckCircle size={20} aria-label="已完成" />}
+                  {showStatus && !done && <MdRadioButtonUnchecked size={20} aria-label="未完成" />}
                   <span>{lesson.title}</span>
                 </button>
               );
@@ -128,6 +125,7 @@ function LearnContent({ data, courseId }) {
           lessons={lessons}
           currentId={lesson.id}
           completed={completedLessons}
+          showStatus={enrolled}
           onSelect={selectLesson}
         />
       </div>
