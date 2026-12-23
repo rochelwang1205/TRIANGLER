@@ -3,34 +3,21 @@ import { RiShoppingBag4Line } from 'react-icons/ri';
 import { MdOutlineAccountCircle, MdMenu } from 'react-icons/md';
 import MobileMenu from './MobileMenu';
 import { useState } from 'react';
-import {
-  Login,
-  Register,
-  ForgotPassword,
-  ResetPassword,
-  ResetSuccess,
-} from '@/features/auth/components/Login';
+import AuthLoginModal from '@/features/auth/components/AuthLoginModal';
 import { useCart } from '@/features/cart/context/CartContext';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import { getDashboardPath } from '@/features/auth/constants/roles';
 
 export default function Navbar() {
   const navigate = useNavigate();
-  const [modal, setModal] = useState(null);
-  const [resetAccount, setResetAccount] = useState('');
+  const [showLogin, setShowLogin] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const { count } = useCart();
-  const { user, login, logout, role } = useAuth();
-
-  const closeModal = () => setModal(null);
+  const { user, role } = useAuth();
 
   const handleAuthSuccess = (loggedInUser) => {
-    login(loggedInUser, localStorage.getItem('token'));
-    navigate(getDashboardPath(loggedInUser.role ?? 'student'));
-  };
-
-  const handleLogout = () => {
-    logout();
+    setShowLogin(false);
+    navigate(getDashboardPath(loggedInUser.role));
   };
 
   return (
@@ -59,7 +46,7 @@ export default function Navbar() {
                 <MdOutlineAccountCircle size={24} />
               </Link>
             ) : (
-              <button type="button" aria-label="登入" onClick={() => setModal('login')}>
+              <button type="button" aria-label="登入" onClick={() => setShowLogin(true)}>
                 <MdOutlineAccountCircle size={24} />
               </button>
             )}
@@ -79,41 +66,13 @@ export default function Navbar() {
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
         user={user}
-        onLogin={() => setModal('login')}
+        onLogin={() => setShowLogin(true)}
       />
 
-      <Login
-        show={modal === 'login'}
-        onClose={closeModal}
-        onRegister={() => setModal('register')}
-        onForgotPassword={() => setModal('forgot')}
+      <AuthLoginModal
+        show={showLogin}
+        onClose={() => setShowLogin(false)}
         onSuccess={handleAuthSuccess}
-      />
-      <Register
-        show={modal === 'register'}
-        onClose={closeModal}
-        onLogin={() => setModal('login')}
-        onSuccess={handleAuthSuccess}
-      />
-      <ForgotPassword
-        show={modal === 'forgot'}
-        onClose={closeModal}
-        onBack={() => setModal('login')}
-        onSent={(account) => {
-          setResetAccount(account);
-          setModal('reset');
-        }}
-      />
-      <ResetPassword
-        show={modal === 'reset'}
-        onClose={closeModal}
-        account={resetAccount}
-        onComplete={() => setModal('resetSuccess')}
-      />
-      <ResetSuccess
-        show={modal === 'resetSuccess'}
-        onClose={closeModal}
-        onLogin={() => setModal('login')}
       />
     </>
   );

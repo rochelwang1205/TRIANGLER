@@ -58,3 +58,11 @@ export function isLive(course, now = Date.now()) {
   if (course.status !== 'published') return false;
   return !course.publishAt || new Date(course.publishAt).getTime() <= now;
 }
+
+// 接受 YYYY-MM-DD，且必須是 1900 年以後、今天以前真實存在的日期
+export function isPastDate(value, now = new Date()) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) return false;
+  return value >= '1900-01-01' && value < timestamp(now).slice(0, 10);
+}

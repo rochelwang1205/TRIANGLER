@@ -31,6 +31,7 @@ describe('registerSchema', () => {
       account: 'new_user',
       password: 'secret12',
       confirmPassword: 'secret12',
+      birthday: '2000-01-31',
     });
     expect(result.success).toBe(true);
   });
@@ -40,6 +41,7 @@ describe('registerSchema', () => {
       account: 'new_user',
       password: 'secret12',
       confirmPassword: 'other12',
+      birthday: '2000-01-31',
     });
     expect(result.success).toBe(false);
   });
@@ -49,8 +51,15 @@ describe('registerSchema', () => {
       account: 'bad user!',
       password: 'secret12',
       confirmPassword: 'secret12',
+      birthday: '2000-01-31',
     });
     expect(result.success).toBe(false);
+  });
+
+  it('rejects a missing or future birthday', () => {
+    const data = { account: 'new_user', password: 'secret12', confirmPassword: 'secret12' };
+    expect(registerSchema.safeParse({ ...data, birthday: '' }).success).toBe(false);
+    expect(registerSchema.safeParse({ ...data, birthday: '2999-01-01' }).success).toBe(false);
   });
 });
 
