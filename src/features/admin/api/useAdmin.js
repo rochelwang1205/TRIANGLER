@@ -21,7 +21,7 @@ export function useAdminCourses(params = {}, options = {}) {
 export function useReviewCourse() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, action, reason }) => api.reviewAdminCourse(id, { action, reason }),
+    mutationFn: ({ id, ...data }) => api.reviewAdminCourse(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'courses'] });
       queryClient.invalidateQueries({ queryKey: queryKeys.notifications });
@@ -80,6 +80,7 @@ export function useCreateAdminAd() {
     mutationFn: (data) => api.createAdminAd(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.admin.ads });
+      queryClient.invalidateQueries({ queryKey: queryKeys.ads });
     },
   });
 }
@@ -90,6 +91,7 @@ export function useUpdateAdminAd() {
     mutationFn: ({ id, data }) => api.updateAdminAd(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.admin.ads });
+      queryClient.invalidateQueries({ queryKey: queryKeys.ads });
     },
   });
 }
@@ -100,6 +102,80 @@ export function useDeleteAdminAd() {
     mutationFn: (id) => api.deleteAdminAd(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.admin.ads });
+      queryClient.invalidateQueries({ queryKey: queryKeys.ads });
     },
   });
+}
+
+function useAdminMutation(mutationFn, ...keys) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSuccess: () => keys.forEach((queryKey) => queryClient.invalidateQueries({ queryKey })),
+  });
+}
+
+export function useUpdateListing() {
+  return useAdminMutation(
+    ({ id, ...data }) => api.updateCourseListing(id, data),
+    ['admin', 'courses'],
+    queryKeys.courses.all
+  );
+}
+
+export function useSaveTag() {
+  return useAdminMutation(
+    ({ id, ...data }) => (id ? api.updateTag(id, data) : api.createTag(data)),
+    queryKeys.tags
+  );
+}
+
+export function useDeleteTag() {
+  return useAdminMutation(
+    (id) => api.deleteTag(id),
+    queryKeys.tags,
+    ['admin', 'courses'],
+    queryKeys.courses.all
+  );
+}
+
+export function useAnnouncements() {
+  return useQuery({
+    queryKey: queryKeys.admin.announcements,
+    queryFn: () => api.getAnnouncements(),
+  });
+}
+
+export function useSaveAnnouncement() {
+  return useAdminMutation(
+    ({ id, ...data }) => (id ? api.updateAnnouncement(id, data) : api.createAnnouncement(data)),
+    queryKeys.admin.announcements
+  );
+}
+
+export function usePublishAnnouncement() {
+  return useAdminMutation(
+    (id) => api.publishAnnouncement(id),
+    queryKeys.admin.announcements,
+    queryKeys.notifications
+  );
+}
+
+export function useDeleteAnnouncement() {
+  return useAdminMutation((id) => api.deleteAnnouncement(id), queryKeys.admin.announcements);
+}
+
+export function useAdminPaymentMethods() {
+  return useQuery({
+    queryKey: queryKeys.admin.paymentMethods,
+    queryFn: () => api.getAdminPaymentMethods(),
+  });
+}
+
+export function useUpdatePaymentMethod() {
+  return useAdminMutation(
+    ({ id, ...data }) => api.updatePaymentMethod(id, data),
+    queryKeys.admin.paymentMethods,
+    queryKeys.paymentMethods
+  );
 }

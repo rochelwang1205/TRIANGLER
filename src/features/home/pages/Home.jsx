@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import AdSection from '../components/AdSection';
 import HeroCarousel from '../components/HeroCarousel';
 import CourseCardWide from '@/features/courses/components/CourseCardWide';
 import CourseGrid from '@/features/courses/components/CourseGrid';
@@ -72,6 +73,7 @@ export default function Home() {
   return (
     <main className="home-page">
       <HeroCarousel />
+      <AdSection />
 
       <section className="about-section">
         <img src={aboutBg} alt="" loading="lazy" className="about-section__bg" aria-hidden="true" />

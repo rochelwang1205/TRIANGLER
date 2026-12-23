@@ -13,9 +13,10 @@ import {
   mergeCourseWithDetail,
   buildProfileResponse,
   computeAdminStats,
-  createNotification,
   buildDefaultCourseDetail,
 } from './helpers.js';
+import { isLive } from '../src/lib/api/services/common.js';
+import * as platform from '../src/lib/api/services/platform.js';
 import * as teaching from '../src/lib/api/services/teaching.js';
 import * as learning from '../src/lib/api/services/learning.js';
 import { recommendCourses } from '../src/features/recommend/utils/recommendCourses.js';
@@ -264,7 +265,7 @@ app.post('/api/cart', (req, res) => {
   }
 
   const course = db.get('courses').find({ id: Number(courseId) }).value();
-  if (!course) {
+  if (!course || !isLive(course)) {
     return res.status(404).json({ message: '找不到課程' });
   }
 
@@ -385,6 +386,13 @@ app.post('/api/purchase', (req, res) => {
     return res.status(400).json({ message: '購物車是空的' });
   }
 
+  let paymentMethod;
+  try {
+    paymentMethod = platform.findPaymentMethod(store, req.body.paymentMethodId).name;
+  } catch (error) {
+    return res.status(error.status).json({ message: error.message });
+  }
+
   const createdOrders = items.map((item) => {
     const course = db.get('courses').find({ id: item.id }).value();
     const order = {
@@ -394,6 +402,7 @@ app.post('/api/purchase', (req, res) => {
       title: course?.title || item.title,
       price: item.price,
       status: 'completed',
+      paymentMethod,
       date: new Date().toISOString().slice(0, 10),
     };
     db.get('orders').push(order).write();
@@ -488,7 +497,7 @@ app.get('/api/courses/:id', (req, res) => {
   const user = getUser(req);
   const isOwner = user?.role === 'teacher' && course.teacherId === user.id;
   const isAdmin = user?.role === 'admin';
-  if (course.status !== 'published' && !isOwner && !isAdmin) {
+  if (!isLive(course) && !isOwner && !isAdmin) {
     return res.status(404).json({ message: '找不到課程' });
   }
 
@@ -514,7 +523,7 @@ app.get('/api/courses', (req, res) => {
       courses = courses.filter((c) => c.teacherId === user.id);
     }
   } else {
-    courses = courses.filter((c) => c.status === 'published');
+    courses = courses.filter((c) => isLive(c));
   }
 
   if (q) {
@@ -701,40 +710,11 @@ app.get('/api/admin/courses', (req, res) => {
   res.json(courses.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)));
 });
 
-app.patch('/api/admin/courses/:id/review', (req, res) => {
-  const user = requireRole(req, res, ['admin']);
-  if (!user) return;
-  const { action, reason } = req.body;
-  if (!['approve', 'reject'].includes(action)) {
-    return res.status(400).json({ message: '無效的審核動作' });
-  }
-  const course = db.get('courses').find({ id: Number(req.params.id) }).value();
-  if (!course) return res.status(404).json({ message: '找不到課程' });
-  if (course.status !== 'pending_review') {
-    return res.status(400).json({ message: '此課程不在待審核狀態' });
-  }
+app.patch('/api/admin/courses/:id/review', handle((user, req) =>
+  platform.reviewCourse(store, user, req.params.id, req.body)));
 
-  const newStatus = action === 'approve' ? 'published' : 'rejected';
-  db.get('courses').find({ id: course.id }).assign({ status: newStatus }).write();
-
-  if (action === 'approve') {
-    const existingDetail = db.get('courseDetails').find({ courseId: course.id }).value();
-    if (!existingDetail) {
-      db.get('courseDetails').push(buildDefaultCourseDetail({ ...course, status: newStatus })).write();
-    }
-  }
-
-  createNotification(db, {
-    userId: course.teacherId,
-    type: 'course_review_result',
-    title: action === 'approve' ? '課程審核通過' : '課程審核未通過',
-    message:
-      action === 'approve'
-        ? `「${course.title}」已通過審核並上架。`
-        : `「${course.title}」未通過審核。${reason ? `原因：${reason}` : ''}`,
-  });
-  res.json({ ...course, status: newStatus });
-});
+app.patch('/api/admin/courses/:id/listing', handle((user, req) =>
+  platform.updateListing(store, user, req.params.id, req.body)));
 
 app.get('/api/admin/orders', (req, res) => {
   const user = requireRole(req, res, ['admin']);
@@ -775,45 +755,62 @@ app.patch('/api/admin/users/:id', (req, res) => {
   res.json(safeUser);
 });
 
-app.get('/api/admin/ads', (req, res) => {
-  const user = requireRole(req, res, ['admin']);
-  if (!user) return;
-  res.json(db.get('ads').value() ?? []);
-});
+app.get('/api/tags', handle(() =>
+  platform.getTags(store)));
 
-app.post('/api/admin/ads', (req, res) => {
-  const user = requireRole(req, res, ['admin']);
-  if (!user) return;
-  const { title, image, link, active, sortOrder } = req.body;
-  if (!title) return res.status(400).json({ message: '請提供標題' });
-  const ads = db.get('ads').value() ?? [];
-  const newAd = {
-    id: ads.length ? Math.max(...ads.map((a) => a.id)) + 1 : 1,
-    title,
-    image: image || '/images/courses/hot-1.png',
-    link: link || '/',
-    active: active !== false,
-    sortOrder: sortOrder ?? ads.length + 1,
-  };
-  db.get('ads').push(newAd).write();
-  res.status(201).json(newAd);
-});
+app.post('/api/admin/tags', handle((user, req) =>
+  platform.createTag(store, user, req.body), 201));
 
-app.patch('/api/admin/ads/:id', (req, res) => {
-  const user = requireRole(req, res, ['admin']);
-  if (!user) return;
-  const ad = db.get('ads').find({ id: Number(req.params.id) }).value();
-  if (!ad) return res.status(404).json({ message: '找不到廣告' });
-  db.get('ads').find({ id: ad.id }).assign(req.body).write();
-  res.json({ ...ad, ...req.body });
-});
+app.patch('/api/admin/tags/:id', handle((user, req) =>
+  platform.updateTag(store, user, req.params.id, req.body)));
 
-app.delete('/api/admin/ads/:id', (req, res) => {
-  const user = requireRole(req, res, ['admin']);
-  if (!user) return;
-  db.get('ads').remove({ id: Number(req.params.id) }).write();
-  res.json({ message: '已刪除' });
-});
+app.delete('/api/admin/tags/:id', handle((user, req) =>
+  platform.deleteTag(store, user, req.params.id)));
+
+app.get('/api/admin/announcements', handle((user) =>
+  platform.getAnnouncements(store, user)));
+
+app.post('/api/admin/announcements', handle((user, req) =>
+  platform.createAnnouncement(store, user, req.body), 201));
+
+app.patch('/api/admin/announcements/:id', handle((user, req) =>
+  platform.updateAnnouncement(store, user, req.params.id, req.body)));
+
+app.post('/api/admin/announcements/:id/publish', handle((user, req) =>
+  platform.publishAnnouncement(store, user, req.params.id)));
+
+app.delete('/api/admin/announcements/:id', handle((user, req) =>
+  platform.deleteAnnouncement(store, user, req.params.id)));
+
+app.get('/api/payment-methods', handle(() =>
+  platform.getPaymentMethods(store)));
+
+app.get('/api/admin/payment-methods', handle((user) =>
+  platform.getAllPaymentMethods(store, user)));
+
+app.patch('/api/admin/payment-methods/:id', handle((user, req) =>
+  platform.updatePaymentMethod(store, user, req.params.id, req.body)));
+
+app.get('/api/active-ads', handle(() =>
+  platform.getActiveAds(store)));
+
+app.get('/api/admin/ads', handle((user) =>
+  platform.getAllAds(store, user)));
+
+app.post('/api/admin/ads', handle((user, req) =>
+  platform.createAd(store, user, req.body), 201));
+
+app.patch('/api/admin/ads/:id', handle((user, req) =>
+  platform.updateAd(store, user, req.params.id, req.body)));
+
+app.delete('/api/admin/ads/:id', handle((user, req) =>
+  platform.deleteAd(store, user, req.params.id)));
+
+// 這些資料只能經由上面的路由存取，不開放 json-server 的預設讀寫
+app.use(
+  ['reviews', 'discussions', 'announcements', 'paymentMethods', 'tags'].map((name) => `/api/${name}`),
+  (req, res) => res.status(404).json({ message: '找不到資源' })
+);
 
 app.use('/api', router);
 

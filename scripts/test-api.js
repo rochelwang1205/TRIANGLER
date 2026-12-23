@@ -75,7 +75,11 @@ async function run() {
     });
     assert(add.ok, 'add to cart failed');
 
-    const purchase = await request('/purchase', { method: 'POST', headers: auth, body: '{}' });
+    const purchase = await request('/purchase', {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ paymentMethodId: 1 }),
+    });
     assert(purchase.ok && purchase.data.orders.length === 1, 'purchase failed');
 
     const history = await request('/purchaseHistory', { headers: auth });

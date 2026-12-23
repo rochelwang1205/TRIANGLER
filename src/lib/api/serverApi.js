@@ -125,8 +125,11 @@ export const serverApi = {
     return request(`/likeGoods/${courseId}`, { method: 'DELETE' });
   },
 
-  purchase() {
-    return request('/purchase', { method: 'POST', body: JSON.stringify({}) });
+  purchase(paymentMethodId) {
+    return request('/purchase', {
+      method: 'POST',
+      body: JSON.stringify({ paymentMethodId }),
+    });
   },
 
   getPurchaseHistory() {
@@ -259,6 +262,13 @@ export const serverApi = {
     });
   },
 
+  updateCourseListing(id, data) {
+    return request(`/admin/courses/${id}/listing`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  },
+
   getAdminOrders() {
     return request('/admin/orders');
   },
@@ -279,6 +289,73 @@ export const serverApi = {
       method: 'PATCH',
       body: JSON.stringify(data),
     });
+  },
+
+  getTags() {
+    return request('/tags');
+  },
+
+  createTag(data) {
+    return request('/admin/tags', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  updateTag(id, data) {
+    return request(`/admin/tags/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  },
+
+  deleteTag(id) {
+    return request(`/admin/tags/${id}`, { method: 'DELETE' });
+  },
+
+  getAnnouncements() {
+    return request('/admin/announcements');
+  },
+
+  createAnnouncement(data) {
+    return request('/admin/announcements', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  updateAnnouncement(id, data) {
+    return request(`/admin/announcements/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  },
+
+  publishAnnouncement(id) {
+    return request(`/admin/announcements/${id}/publish`, { method: 'POST' });
+  },
+
+  deleteAnnouncement(id) {
+    return request(`/admin/announcements/${id}`, { method: 'DELETE' });
+  },
+
+  getPaymentMethods() {
+    return request('/payment-methods');
+  },
+
+  getAdminPaymentMethods() {
+    return request('/admin/payment-methods');
+  },
+
+  updatePaymentMethod(id, data) {
+    return request(`/admin/payment-methods/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  },
+
+  getActiveAds() {
+    return request('/active-ads');
   },
 
   getAdminAds() {

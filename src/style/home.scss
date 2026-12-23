@@ -323,3 +323,54 @@
     z-index: 1;
   }
 }
+
+.ad-section {
+  padding: 2.5rem 0;
+  background: #fff;
+
+  &__list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 1.25rem;
+  }
+}
+
+.ad-card {
+  position: relative;
+  display: block;
+  height: 180px;
+  overflow: hidden;
+  border: 2px solid #2F1769;
+  border-radius: 12px;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.3s;
+  }
+
+  &:hover img { transform: scale(1.04); }
+
+  &__title {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    padding: 0.6rem 1rem;
+    background: rgba(18, 8, 43, 0.82);
+    color: #fff;
+    font-weight: 700;
+  }
+
+  &__label {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    padding: 0.1rem 0.5rem;
+    background: #fff;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    color: #12082B;
+  }
+}

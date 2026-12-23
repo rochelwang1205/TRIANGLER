@@ -466,7 +466,21 @@
   }
 }
 
+.ad-item {
+  &__image + &__text { flex-basis: 120px; }
+
+  &__image {
+    width: 96px;
+    height: 64px;
+    object-fit: cover;
+    border-radius: 8px;
+  }
+
+  &__text { flex: 1 1 200px; }
+}
+
 .ad-form {
+  align-items: flex-end;
   display: flex;
   gap: 0.75rem;
   margin: 1rem 0;
@@ -601,4 +615,69 @@
   border-radius: 8px;
   margin-bottom: 1rem;
   max-width: 480px;
+}
+
+.admin-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.admin-form { margin-bottom: 1.5rem; }
+
+.tag-styles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+
+  label {
+    display: flex !important;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0 !important;
+  }
+
+  input { width: auto !important; }
+}
+
+.listing-form {
+  padding: 1.5rem;
+
+  h2 {
+    margin-bottom: 1rem;
+    font-size: 1.25rem;
+    font-weight: 800;
+  }
+
+  fieldset { margin-bottom: 1rem; }
+
+}
+
+.listing-form legend,
+.admin-form legend {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.review-list .review-card__actions { flex-wrap: wrap; }
+
+.payment-item__note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+
+  input {
+    padding: 0.35rem 0.6rem;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+  }
+}
+
+.review-list__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
 }

@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { resolveCourseImage } from '@/features/courses/utils/courseImages';
+import PublishTime from '@/features/courses/components/PublishTime';
 import { COURSE_STATUS_LABELS } from '@/features/courses/constants/courseStatus';
 
 export default function TeacherCourseCard({ course, onSubmit, submitting }) {
@@ -22,6 +23,7 @@ export default function TeacherCourseCard({ course, onSubmit, submitting }) {
         <p className="teacher-course-card__meta">
           學員：{course.students} 人
         </p>
+        <PublishTime course={course} />
         <div className="teacher-course-card__actions">
           {canEdit && (
             <Link to={`/teacher/courses/${course.id}/edit`} className="btn-outline btn-outline--sm">

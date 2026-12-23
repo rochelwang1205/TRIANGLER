@@ -33,6 +33,9 @@ const AdminDashboard = lazy(() => import('@/features/admin/pages/AdminDashboard'
 const CourseReview = lazy(() => import('@/features/admin/pages/CourseReview'));
 const OrderManagement = lazy(() => import('@/features/admin/pages/OrderManagement'));
 const UserManagement = lazy(() => import('@/features/admin/pages/UserManagement'));
+const PaymentManagement = lazy(() => import('@/features/admin/pages/PaymentManagement'));
+const TagManagement = lazy(() => import('@/features/admin/pages/TagManagement'));
+const AnnouncementManagement = lazy(() => import('@/features/admin/pages/AnnouncementManagement'));
 const AdManagement = lazy(() => import('@/features/admin/pages/AdManagement'));
 const Learn = lazy(() => import('@/features/learning/pages/Learn'));
 const Settings = lazy(() => import('@/features/settings/pages/Settings'));
@@ -91,6 +94,21 @@ function App() {
               <Route path="/admin/users" element={
                 <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
                   <UserManagement />
+                </ProtectedRoute>
+              } />
+              <Route path="/admin/payments" element={
+                <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
+                  <PaymentManagement />
+                </ProtectedRoute>
+              } />
+              <Route path="/admin/tags" element={
+                <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
+                  <TagManagement />
+                </ProtectedRoute>
+              } />
+              <Route path="/admin/announcements" element={
+                <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
+                  <AnnouncementManagement />
                 </ProtectedRoute>
               } />
               <Route path="/admin/ads" element={

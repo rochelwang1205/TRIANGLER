@@ -46,3 +46,11 @@ export function useToggleLike() {
     },
   });
 }
+
+export function useTags(options = {}) {
+  return useQuery({
+    queryKey: queryKeys.tags,
+    queryFn: () => api.getTags(),
+    ...options,
+  });
+}

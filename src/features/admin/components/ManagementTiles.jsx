@@ -1,11 +1,14 @@
 import { Link } from 'react-router-dom';
-import { MdCampaign, MdFactCheck, MdPeople, MdPayment } from 'react-icons/md';
+import { MdCampaign, MdFactCheck, MdPeople, MdPayment, MdReceiptLong, MdSell, MdNotificationsActive } from 'react-icons/md';
 
 const TILES = [
   { to: '/admin/ads', icon: MdCampaign, label: '廣告管理' },
   { to: '/admin/courses', icon: MdFactCheck, label: '課程審核' },
   { to: '/admin/users', icon: MdPeople, label: '用戶管理' },
-  { to: '/admin/orders', icon: MdPayment, label: '訂單管理' },
+  { to: '/admin/payments', icon: MdPayment, label: '支付系統管理' },
+  { to: '/admin/tags', icon: MdSell, label: '編輯標籤' },
+  { to: '/admin/announcements', icon: MdNotificationsActive, label: '編輯平台通知' },
+  { to: '/admin/orders', icon: MdReceiptLong, label: '訂單管理' },
 ];
 
 export default function ManagementTiles() {

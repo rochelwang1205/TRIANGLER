@@ -51,7 +51,10 @@
       "createdAt": "2025-06-01T00:00:00.000Z",
       "courseType": "影音課",
       "teacherId": 4,
-      "status": "published"
+      "status": "published",
+      "tagIds": [
+        3
+      ]
     },
     {
       "id": 2,
@@ -67,7 +70,10 @@
       "createdAt": "2025-05-15T00:00:00.000Z",
       "courseType": "直播課",
       "teacherId": 4,
-      "status": "published"
+      "status": "published",
+      "tagIds": [
+        2
+      ]
     },
     {
       "id": 3,
@@ -99,7 +105,10 @@
       "createdAt": "2025-03-10T00:00:00.000Z",
       "courseType": "說明會",
       "teacherId": 4,
-      "status": "published"
+      "status": "published",
+      "tagIds": [
+        3
+      ]
     },
     {
       "id": 5,
@@ -211,7 +220,10 @@
       "createdAt": "2025-06-05T00:00:00.000Z",
       "courseType": "演講",
       "teacherId": 4,
-      "status": "published"
+      "status": "published",
+      "tagIds": [
+        1
+      ]
     },
     {
       "id": 12,
@@ -227,7 +239,10 @@
       "createdAt": "2025-05-01T00:00:00.000Z",
       "courseType": "說明會",
       "teacherId": 4,
-      "status": "published"
+      "status": "published",
+      "tagIds": [
+        1
+      ]
     },
     {
       "id": 13,
@@ -275,7 +290,10 @@
       "createdAt": "2025-02-28T00:00:00.000Z",
       "courseType": "演講",
       "teacherId": 4,
-      "status": "published"
+      "status": "published",
+      "tagIds": [
+        1
+      ]
     },
     {
       "id": 16,
@@ -387,7 +405,10 @@
       "createdAt": "2025-06-02T00:00:00.000Z",
       "courseType": "直播課",
       "teacherId": 4,
-      "status": "published"
+      "status": "published",
+      "tagIds": [
+        1
+      ]
     },
     {
       "id": 23,
@@ -403,7 +424,10 @@
       "createdAt": "2025-05-10T00:00:00.000Z",
       "courseType": "演講",
       "teacherId": 4,
-      "status": "published"
+      "status": "published",
+      "tagIds": [
+        1
+      ]
     },
     {
       "id": 24,
@@ -435,7 +459,10 @@
       "createdAt": "2025-03-08T00:00:00.000Z",
       "courseType": "影音課",
       "teacherId": 4,
-      "status": "published"
+      "status": "published",
+      "tagIds": [
+        1
+      ]
     },
     {
       "id": 26,
@@ -451,7 +478,10 @@
       "createdAt": "2025-02-05T00:00:00.000Z",
       "courseType": "直播課",
       "teacherId": 4,
-      "status": "published"
+      "status": "published",
+      "tagIds": [
+        1
+      ]
     },
     {
       "id": 27,
@@ -2798,6 +2828,87 @@
       "text": "請問閱讀測驗的時間應該怎麼分配？每次都寫不完第三篇。",
       "createdAt": "2026-12-20 20:15",
       "replies": []
+    }
+  ],
+  "tags": [
+    {
+      "id": 1,
+      "name": "新手友善",
+      "description": "適合剛開始學英文的學生",
+      "style": "green"
+    },
+    {
+      "id": 2,
+      "name": "考試衝刺",
+      "description": "以檢定考試為目標的課程",
+      "style": "red"
+    },
+    {
+      "id": 3,
+      "name": "職場必備",
+      "description": "工作場合常用的英文",
+      "style": "purple"
+    }
+  ],
+  "paymentMethods": [
+    {
+      "id": 1,
+      "name": "信用卡一次付清",
+      "note": "",
+      "enabled": true,
+      "requiresCard": true
+    },
+    {
+      "id": 2,
+      "name": "信用卡分期",
+      "note": "",
+      "enabled": true,
+      "requiresCard": true
+    },
+    {
+      "id": 3,
+      "name": "Web ATM",
+      "note": "",
+      "enabled": true,
+      "requiresCard": false
+    },
+    {
+      "id": 4,
+      "name": "ATM 轉帳",
+      "note": "",
+      "enabled": true,
+      "requiresCard": false
+    },
+    {
+      "id": 5,
+      "name": "銀聯卡",
+      "note": "",
+      "enabled": true,
+      "requiresCard": false
+    },
+    {
+      "id": 6,
+      "name": "超商代碼",
+      "note": "",
+      "enabled": true,
+      "requiresCard": false
+    },
+    {
+      "id": 7,
+      "name": "LINE Pay",
+      "note": "",
+      "enabled": true,
+      "requiresCard": false
+    }
+  ],
+  "announcements": [
+    {
+      "id": 1,
+      "title": "新年優惠即將開始",
+      "type": "優惠活動",
+      "content": "新年期間指定課程享有優惠，敬請期待。",
+      "status": "draft",
+      "updatedAt": "2026-12-21 10:00"
     }
   ]
 }
