@@ -2752,6 +2752,16 @@
       "message": "開始探索適合你的英語課程吧！",
       "read": true,
       "createdAt": "2024-08-01T09:00:00"
+    },
+    {
+      "id": 4,
+      "userId": 4,
+      "type": "course_question",
+      "title": "學生留言",
+      "message": "Test User 在「IELTS考試成功策略」發問：請問閱讀測驗的時間應該怎麼分配？每次都寫不完第三篇。",
+      "link": "/learn/2?lesson=1-1#discussion",
+      "read": false,
+      "createdAt": "2026-12-20 20:15"
     }
   ],
   "ads": [
@@ -2774,5 +2784,20 @@
   ],
   "platformStats": {
     "totalVisits": 948
-  }
+  },
+  "reviews": [],
+  "discussions": [
+    {
+      "id": 1,
+      "courseId": 2,
+      "lessonId": "1-1",
+      "lessonTitle": "1.1 題型總覽",
+      "userId": 2,
+      "name": "Test User",
+      "role": "student",
+      "text": "請問閱讀測驗的時間應該怎麼分配？每次都寫不完第三篇。",
+      "createdAt": "2026-12-20 20:15",
+      "replies": []
+    }
+  ]
 }

@@ -144,6 +144,35 @@ export const serverApi = {
     });
   },
 
+  getLearning(courseId) {
+    return request(`/learning/${courseId}`);
+  },
+
+  saveProgress(courseId, data) {
+    return request(`/learning/${courseId}/progress`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  saveReview(courseId, data) {
+    return request(`/learning/${courseId}/review`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  },
+
+  getDiscussions(courseId) {
+    return request(`/learning/${courseId}/discussions`);
+  },
+
+  createDiscussion(courseId, data) {
+    return request(`/learning/${courseId}/discussions`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
   getNotifications() {
     return request('/notifications');
   },

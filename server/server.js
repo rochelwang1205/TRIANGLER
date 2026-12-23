@@ -15,6 +15,7 @@ import {
   createNotification,
   buildDefaultCourseDetail,
 } from './helpers.js';
+import * as learning from '../src/lib/api/services/learning.js';
 import { recommendCourses } from '../src/features/recommend/utils/recommendCourses.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -70,6 +71,29 @@ function requireRole(req, res, roles) {
     return null;
   }
   return user;
+}
+
+// 給 src/lib/api/services 使用的資料存取，與靜態模式共用同一套規則
+const store = {
+  list: (name) => db.get(name).value() ?? [],
+  save: (name, items) => db.set(name, items).write(),
+  getProfile: (userId) => getUserProfile(userId),
+  saveProfile: (profile) =>
+    db.get('userProfiles').find({ userId: profile.userId }).assign(profile).write(),
+  getCourseDetail: (course) =>
+    db.get('courseDetails').find({ courseId: course.id }).value() ??
+    buildDefaultCourseDetail(course),
+};
+
+function handle(action, successStatus = 200) {
+  return (req, res) => {
+    try {
+      res.status(successStatus).json(action(getUser(req), req));
+    } catch (error) {
+      if (!error.status) throw error;
+      res.status(error.status).json({ message: error.message });
+    }
+  };
 }
 
 function getCartKey(req) {
@@ -465,7 +489,11 @@ app.get('/api/courses/:id', (req, res) => {
   }
 
   const detail = db.get('courseDetails').find({ courseId: id }).value();
-  res.json(mergeCourseWithDetail(course, detail));
+  const merged = mergeCourseWithDetail(course, detail);
+  res.json({
+    ...merged,
+    reviews: [...learning.getCourseReviews(store, id), ...merged.reviews],
+  });
 });
 
 app.get('/api/courses', (req, res) => {
@@ -496,6 +524,22 @@ app.get('/api/courses', (req, res) => {
   }
   res.json(courses);
 });
+
+// --- Learning ---
+app.get('/api/learning/:courseId', handle((user, req) =>
+  learning.getLearning(store, user, req.params.courseId)));
+
+app.post('/api/learning/:courseId/progress', handle((user, req) =>
+  learning.saveProgress(store, user, req.params.courseId, req.body)));
+
+app.put('/api/learning/:courseId/review', handle((user, req) =>
+  learning.saveReview(store, user, req.params.courseId, req.body)));
+
+app.get('/api/learning/:courseId/discussions', handle((user, req) =>
+  learning.getDiscussions(store, user, req.params.courseId)));
+
+app.post('/api/learning/:courseId/discussions', handle((user, req) =>
+  learning.createDiscussion(store, user, req.params.courseId, req.body), 201));
 
 // --- Notifications ---
 app.get('/api/notifications', (req, res) => {

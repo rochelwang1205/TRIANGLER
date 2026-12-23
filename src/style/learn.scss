@@ -1,0 +1,268 @@
+.learn-page {
+  flex: 1;
+  min-height: 60vh;
+  padding: 2rem 0 3rem;
+  background: #E8E3F5;
+
+  .back-link { margin-bottom: 0.75rem; }
+
+  &__title {
+    font-size: 1.75rem;
+    font-weight: 800;
+  }
+
+  &__progress {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    max-width: 480px;
+    margin-bottom: 1.5rem;
+    font-size: 0.9rem;
+
+    .progress-bar { background: #fff; }
+  }
+
+  &__lesson {
+    margin: 1rem 0;
+    font-size: 1.25rem;
+    font-weight: 700;
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+}
+
+.learn-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 1.5rem;
+  align-items: start;
+
+  @media (max-width: 992px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.lesson-player {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #12082B;
+  border: 2px solid #2F1769;
+  border-radius: 12px;
+  color: #fff;
+
+  video {
+    width: 100%;
+    height: 100%;
+  }
+
+  p {
+    margin: 0;
+    padding: 1rem;
+    text-align: center;
+  }
+
+  &--assignment {
+    flex-direction: column;
+    background: #fff;
+    color: #2F1769;
+  }
+
+  &__note {
+    margin: 0.5rem 0 0;
+    font-size: 0.85rem;
+    color: #555;
+  }
+}
+
+.lesson-list {
+  padding: 1rem;
+  background: #fff;
+  border: 2px solid #2F1769;
+  border-radius: 12px;
+
+  &__unit + &__unit { margin-top: 0.5rem; }
+
+  h3 {
+    margin: 0.5rem 0;
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: #2F1769;
+  }
+
+  &__item {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    width: 100%;
+    padding: 0.6rem;
+    background: none;
+    border: none;
+    border-radius: 8px;
+    text-align: left;
+    font-size: 0.95rem;
+    color: #12082B;
+
+    svg {
+      flex-shrink: 0;
+      color: #2F1769;
+    }
+
+    &:hover { background: #F3F0FA; }
+
+    &[aria-current] {
+      background: #2F1769;
+      color: #fff;
+
+      svg { color: #FCD12A; }
+    }
+  }
+}
+
+.learn-discussion {
+  margin-top: 2.5rem;
+  scroll-margin-top: 6rem;
+
+  &__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+
+    h2 {
+      margin: 0;
+      font-size: 1.5rem;
+      font-weight: 700;
+    }
+  }
+}
+
+.discussion-post {
+  margin-bottom: 1rem;
+  padding: 1rem 1.25rem;
+  background: #fff;
+  border: 2px solid #2F1769;
+  border-radius: 12px;
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  time {
+    margin-left: auto;
+    font-size: 0.8rem;
+    color: #666;
+  }
+
+  &__lesson {
+    margin: 0.25rem 0;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #2F1769;
+  }
+
+  &__text {
+    margin: 0.5rem 0 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  &__replies {
+    margin-top: 1rem;
+    padding-left: 1rem;
+    border-left: 4px solid #FCD12A;
+
+    .discussion-post {
+      padding: 0.75rem 1rem;
+      background: #F3F0FA;
+      border: none;
+    }
+
+    .discussion-post:last-child { margin-bottom: 0; }
+  }
+}
+
+.discussion-form {
+  margin-bottom: 1rem;
+  padding: 1.25rem;
+  background: #fff;
+  border: 2px solid #2F1769;
+  border-radius: 12px;
+
+  label { font-weight: 700; }
+
+  textarea {
+    width: 100%;
+    margin: 0.35rem 0 1rem;
+    padding: 0.65rem 0.75rem;
+    border: 2px solid #D6D1E8;
+    border-radius: 8px;
+    resize: vertical;
+  }
+
+  h4 {
+    font-size: 0.95rem;
+    font-weight: 700;
+  }
+
+  ul {
+    padding-left: 1.25rem;
+    font-size: 0.9rem;
+    color: #444;
+  }
+
+  &__agree {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+  }
+
+  &__actions {
+    display: flex;
+    gap: 0.75rem;
+  }
+}
+
+.star-rating {
+  margin-bottom: 1rem;
+
+  legend {
+    margin-bottom: 0.25rem;
+    font-size: 1rem;
+    font-weight: 700;
+  }
+
+  &__stars {
+    display: flex;
+
+    label {
+      margin: 0;
+      padding: 0 0.15rem;
+      color: #2F1769;
+      cursor: pointer;
+    }
+
+    input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: 0;
+      opacity: 0;
+    }
+
+    label:focus-within {
+      outline: 2px solid #2F1769;
+      border-radius: 4px;
+    }
+  }
+}

@@ -424,6 +424,8 @@
   padding: 1rem 1.25rem;
   cursor: default;
 
+  &--link { cursor: pointer; }
+
   &--unread {
     border-color: #2F1769;
     background: #F3F0FA;

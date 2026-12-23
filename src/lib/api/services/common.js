@@ -1,0 +1,54 @@
+// services 內是伺服器（server/server.js）與靜態模式（staticApi.js）共用的規則。
+// store 介面：list(name)、save(name, items)、getProfile(userId)、saveProfile(profile)
+
+export function fail(status, message) {
+  const error = new Error(message);
+  error.status = status;
+  return error;
+}
+
+export function requireUser(user, roles) {
+  if (!user) throw fail(401, '請先登入');
+  if (roles && !roles.includes(user.role ?? 'student')) throw fail(403, '權限不足');
+  return user;
+}
+
+export function nextId(items) {
+  return items.length ? Math.max(...items.map((item) => item.id)) + 1 : 1;
+}
+
+export function timestamp(date = new Date()) {
+  const pad = (value) => String(value).padStart(2, '0');
+  const day = [date.getFullYear(), pad(date.getMonth() + 1), pad(date.getDate())].join('-');
+  return `${day} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+export function cleanText(value, label, max) {
+  const text = typeof value === 'string' ? value.trim() : '';
+  if (!text) throw fail(400, `請填寫${label}`);
+  if (text.length > max) throw fail(400, `${label}最多 ${max} 個字`);
+  return text;
+}
+
+export function findCourse(store, courseId) {
+  const course = store.list('courses').find((item) => item.id === Number(courseId));
+  if (!course) throw fail(404, '找不到課程');
+  return course;
+}
+
+export function notify(store, { userId, type, title, message, link }) {
+  const notifications = store.list('notifications');
+  store.save('notifications', [
+    ...notifications,
+    {
+      id: nextId(notifications),
+      userId,
+      type,
+      title,
+      message,
+      ...(link ? { link } : {}),
+      read: false,
+      createdAt: timestamp(),
+    },
+  ]);
+}

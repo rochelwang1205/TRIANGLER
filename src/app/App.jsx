@@ -33,6 +33,7 @@ const CourseReview = lazy(() => import('@/features/admin/pages/CourseReview'));
 const OrderManagement = lazy(() => import('@/features/admin/pages/OrderManagement'));
 const UserManagement = lazy(() => import('@/features/admin/pages/UserManagement'));
 const AdManagement = lazy(() => import('@/features/admin/pages/AdManagement'));
+const Learn = lazy(() => import('@/features/learning/pages/Learn'));
 const Settings = lazy(() => import('@/features/settings/pages/Settings'));
 const Notifications = lazy(() => import('@/features/notifications/pages/Notifications'));
 
@@ -91,6 +92,7 @@ function App() {
                   <AdManagement />
                 </ProtectedRoute>
               } />
+              <Route path="/learn/:courseId" element={<Learn />} />
               <Route path="/settings" element={<Settings />} />
               <Route path="/notifications" element={<Notifications />} />
               <Route path="/recommend" element={<RecommendStart />} />

@@ -7,11 +7,13 @@ import { getDashboardPath } from '@/features/auth/constants/roles';
 import AuthLoginModal from '@/features/auth/components/AuthLoginModal';
 import AccountHeader from '@/components/AccountHeader';
 import LoadingScreen from '@/components/LoadingScreen';
+import ReviewModal from '@/features/learning/components/ReviewModal';
 
 export default function Profile() {
   const navigate = useNavigate();
   const { isLoggedIn, logout, role, isStudent } = useAuth();
   const [showLogin, setShowLogin] = useState(false);
+  const [reviewCourse, setReviewCourse] = useState(null);
   const { data: profile, error, isPending } = useProfile({ enabled: isLoggedIn });
 
   useEffect(() => {
@@ -96,11 +98,7 @@ export default function Profile() {
           ) : (
             <div className="profile-courses">
               {profile.myCourses.map((item) => (
-                <Link
-                  key={item.courseId}
-                  to={`/course/${item.courseId}`}
-                  className="profile-course-card"
-                >
+                <div key={item.courseId} className="profile-course-card">
                   <img src={resolveCourseImage(item.image)} alt={item.title} loading="lazy" decoding="async" />
                   <div className="profile-course-card__body">
                     <h5>{item.title}</h5>
@@ -116,8 +114,20 @@ export default function Profile() {
                     {item.lastStudy && (
                       <p className="profile-course-card__time">上次學習：{item.lastStudy}</p>
                     )}
+                    <div className="profile-course-card__actions">
+                      <Link to={`/learn/${item.courseId}`} className="btn-primary btn-primary--sm">
+                        {item.progress > 0 ? '繼續上課' : '開始上課'}
+                      </Link>
+                      <button
+                        type="button"
+                        className="btn-outline btn-outline--sm"
+                        onClick={() => setReviewCourse(item)}
+                      >
+                        評價課程
+                      </button>
+                    </div>
                   </div>
-                </Link>
+                </div>
               ))}
             </div>
           )}
@@ -175,6 +185,9 @@ export default function Profile() {
           )}
         </section>
       </div>
+      {reviewCourse && (
+        <ReviewModal courseId={reviewCourse.courseId} onClose={() => setReviewCourse(null)} />
+      )}
     </main>
   );
 }
