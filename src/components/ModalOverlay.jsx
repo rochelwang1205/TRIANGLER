@@ -1,26 +1,34 @@
-import { useEffect } from 'react';
+import { useRef } from 'react';
+import { useDialog } from './useDialog';
 
-export default function ModalOverlay({ show, onClose, children, size = 'md', label }) {
-  useEffect(() => {
-    if (!show) return undefined;
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [show, onClose]);
+function Modal({ onClose, children, size, label }) {
+  const dialogRef = useDialog(onClose);
+  const pressedBackdrop = useRef(false);
 
-  if (!show) return null;
-
-  const handleBackdropClick = (e) => {
-    if (e.target === e.currentTarget) onClose();
+  // 在輸入框內拖曳選字、到視窗外才放開時，不算點擊背景
+  const handleMouseDown = (e) => {
+    pressedBackdrop.current = e.target === e.currentTarget;
+  };
+  const handleClick = (e) => {
+    if (pressedBackdrop.current && e.target === e.currentTarget) onClose();
   };
 
   return (
-    <div className="modal-overlay" onClick={handleBackdropClick} role="presentation">
-      <div className={`modal-box modal-box--${size}`} role="dialog" aria-modal="true" aria-label={label}>
+    <div className="modal-overlay" onMouseDown={handleMouseDown} onClick={handleClick} role="presentation">
+      <div
+        ref={dialogRef}
+        className={`modal-box modal-box--${size}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label={label}
+        tabIndex={-1}
+      >
         {children}
       </div>
     </div>
   );
+}
+
+export default function ModalOverlay({ show, size = 'md', ...props }) {
+  return show ? <Modal size={size} {...props} /> : null;
 }

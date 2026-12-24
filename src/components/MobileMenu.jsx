@@ -1,14 +1,21 @@
 import { Link } from 'react-router-dom';
 import { MdClose } from 'react-icons/md';
 import { getDashboardPath } from '@/features/auth/constants/roles';
+import { useDialog } from './useDialog';
 
-export default function MobileMenu({ open, onClose, user, onLogin }) {
-  if (!open) return null;
-
+function Menu({ onClose, user, onLogin }) {
+  const dialogRef = useDialog(onClose);
   const accountPath = user ? getDashboardPath(user.role ?? 'student') : '/profile';
 
   return (
-    <div className="mobile-menu">
+    <div
+      ref={dialogRef}
+      className="mobile-menu"
+      role="dialog"
+      aria-modal="true"
+      aria-label="選單"
+      tabIndex={-1}
+    >
       <button type="button" className="mobile-menu__close" onClick={onClose} aria-label="關閉選單">
         <MdClose size={32} />
       </button>
@@ -26,4 +33,8 @@ export default function MobileMenu({ open, onClose, user, onLogin }) {
       </nav>
     </div>
   );
+}
+
+export default function MobileMenu({ open, ...props }) {
+  return open ? <Menu {...props} /> : null;
 }

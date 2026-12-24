@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { MdExpandMore, MdStar, MdStarOutline } from 'react-icons/md';
 import { RiShoppingBag4Line } from 'react-icons/ri';
@@ -12,11 +12,35 @@ import CourseTags from '../components/CourseTags';
 import CourseCard from '../components/CourseCard';
 import SearchFilter from '../components/SearchFilter';
 import AuthLoginModal from '@/features/auth/components/AuthLoginModal';
+import { formatTitle } from '@/components/PageTitle';
 import VideoPlayer from '@/components/VideoPlayer';
 import LoadingScreen from '@/components/LoadingScreen';
 
-export default function CourseDetail() {
-  const { id } = useParams();
+function UnitItem({ unit, open, onToggle }) {
+  if (!unit.items?.length) {
+    return (
+      <div className="unit-item">
+        <div className="unit-item__header">{unit.title}</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className={`unit-item ${open ? 'unit-item--open' : ''}`}>
+      <button type="button" className="unit-item__header" aria-expanded={open} onClick={onToggle}>
+        <span>{unit.title}</span>
+        <MdExpandMore size={24} />
+      </button>
+      {open && (
+        <ul className="unit-item__body">
+          {unit.items.map((item, idx) => <li key={idx}>{item}</li>)}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function CourseContent({ id }) {
   const navigate = useNavigate();
   const [openUnit, setOpenUnit] = useState(1);
   const [cartMsg, setCartMsg] = useState(null);
@@ -47,6 +71,10 @@ export default function CourseDetail() {
 
   const isEnrolled =
     profile?.myCourses.some((item) => item.courseId === course?.id) ?? false;
+
+  useEffect(() => {
+    if (courseData) document.title = formatTitle(courseData.title);
+  }, [courseData]);
 
   const handleAddCart = async () => {
     const err = await addItem(course);
@@ -136,8 +164,8 @@ export default function CourseDetail() {
                 </button>
               )}
             </div>
-            {cartMsg && <p className="course-hero__msg">{cartMsg}</p>}
-            {likeMsg && <p className="course-hero__msg">{likeMsg}</p>}
+            {cartMsg && <p className="course-hero__msg" role="status">{cartMsg}</p>}
+            {likeMsg && <p className="course-hero__msg" role="status">{likeMsg}</p>}
           </div>
         </section>
 
@@ -167,23 +195,19 @@ export default function CourseDetail() {
           <h2>單元</h2>
           <div className="unit-accordion">
             {(course.units || []).map((unit) => (
-              <div key={unit.id} className={`unit-item ${openUnit === unit.id ? 'unit-item--open' : ''}`}>
-                <button type="button" className="unit-item__header" onClick={() => setOpenUnit(openUnit === unit.id ? null : unit.id)}>
-                  <span>{unit.title}</span>
-                  <MdExpandMore size={24} />
-                </button>
-                {openUnit === unit.id && unit.items && (
-                  <ul className="unit-item__body">
-                    {unit.items.map((item, idx) => <li key={idx}>{item}</li>)}
-                  </ul>
-                )}
-              </div>
+              <UnitItem
+                key={unit.id}
+                unit={unit}
+                open={openUnit === unit.id}
+                onToggle={() => setOpenUnit(openUnit === unit.id ? null : unit.id)}
+              />
             ))}
           </div>
         </section>
 
         <section className="course-section">
           <h2>學員評價</h2>
+          {!course.reviews?.length && <p>還沒有學員評價這門課</p>}
           <div className="review-grid">
             {(course.reviews || []).map((r, i) => (
               <div key={i} className="review-card">
@@ -215,4 +239,10 @@ export default function CourseDetail() {
       />
     </main>
   );
+}
+
+// 換課程時重新掛載，展開的單元、提示訊息與影片狀態才不會留到下一門課
+export default function CourseDetail() {
+  const { id } = useParams();
+  return <CourseContent key={id} id={id} />;
 }
