@@ -1,1 +1,0 @@
-import{v as t,H as n,m as e,w as i}from"./index-CaqcqPnw.js";function r(u={}){return t({queryKey:i.quiz,queryFn:()=>e.getQuizQuestions(),...u})}function a(u={}){return n({mutationFn:s=>e.submitRecommend(s),...u})}export{a,r as u};

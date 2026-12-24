@@ -1,0 +1,1 @@
+import{ae as e,j as t,ad as a}from"./index-DcqAVptS.js";function r({course:s}){return s.status!=="published"||e(s)?null:t.jsxs("p",{className:"teacher-course-card__meta",children:["預定上架：",a(new Date(s.publishAt))]})}export{r as P};
