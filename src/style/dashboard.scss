@@ -624,7 +624,16 @@
   margin-bottom: 1.5rem;
 }
 
-.admin-form { margin-bottom: 1.5rem; }
+.admin-form {
+  margin-bottom: 1.5rem;
+
+  &__check {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+  }
+}
 
 .tag-styles {
   display: flex;

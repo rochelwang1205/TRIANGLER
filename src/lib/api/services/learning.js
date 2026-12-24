@@ -83,11 +83,7 @@ export function saveProgress(store, user, courseId, { lessonId, completed }) {
   const myCourses = profile.myCourses.map((item) =>
     item.courseId === course.id ? { ...item, ...changes } : item
   );
-  const finished = myCourses.filter((item) => item.progress >= 100).length;
-  const achievements = profile.achievements.map((item) =>
-    item.label === '完成課程' ? { ...item, value: `${finished} 門` } : item
-  );
-  store.saveProfile({ ...profile, myCourses, achievements });
+  store.saveProfile({ ...profile, myCourses });
   return { completedLessons, progress: changes.progress ?? myCourse.progress ?? 0 };
 }
 

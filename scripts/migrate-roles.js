@@ -88,7 +88,6 @@ if (!db.userProfiles.find((p) => p.userId === TEACHER_ID)) {
     userId: TEACHER_ID,
     email: 'teacher_sarah@triangle.com',
     avatar: null,
-    achievements: [],
     myCourses: [],
     savedCourses: [],
   });
@@ -99,7 +98,6 @@ if (!db.userProfiles.find((p) => p.userId === ADMIN_ID)) {
     userId: ADMIN_ID,
     email: 'admin@triangle.com',
     avatar: null,
-    achievements: [],
     myCourses: [],
     savedCourses: [],
   });

@@ -4,13 +4,6 @@ import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-export function generateOrderId() {
-  const now = new Date();
-  const date = now.toISOString().slice(0, 10).replace(/-/g, '');
-  const seq = String(Math.floor(Math.random() * 90000000) + 10000000);
-  return `${date}-${seq}`;
-}
-
 const unitTemplates = {
   檢定: [
     { id: 1, title: '單元 1 考試架構與題型分析', items: ['1.1 題型總覽', '1.2 時間分配策略', '作業 1 模擬測驗'] },
@@ -70,25 +63,6 @@ export function mergeCourseWithDetail(course, detail) {
     duration: resolved.duration,
     units: resolved.units,
     reviews: resolved.reviews ?? [],
-  };
-}
-
-export function computeAdminStats(orders, platformStats = {}, periodDays = 30) {
-  const cutoff = new Date();
-  cutoff.setDate(cutoff.getDate() - periodDays);
-  const cutoffStr = cutoff.toISOString().slice(0, 10);
-
-  const recent = orders.filter(
-    (o) => o.status === 'completed' && o.date >= cutoffStr
-  );
-  const totalSales = recent.reduce((sum, o) => sum + o.price, 0);
-  const totalOrders = recent.length;
-
-  return {
-    totalVisits: platformStats.totalVisits ?? 0,
-    totalSales,
-    totalOrders,
-    avgOrderValue: totalOrders ? Math.round(totalSales / totalOrders) : 0,
   };
 }
 

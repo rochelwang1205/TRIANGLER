@@ -104,13 +104,13 @@ export default function AdminDashboard() {
                 <div key={order.id} className="admin-order-card">
                   <div>
                     <p className="admin-order-card__id">{order.id}</p>
-                    <p className="admin-order-card__title">{order.title}</p>
+                    <p className="admin-order-card__title">{order.items.map((item) => item.title).join('、')}</p>
                   </div>
                   <div className="admin-order-card__meta">
                     <span className={`status-tag status-tag--${order.status}`}>
                       {ORDER_STATUS_LABELS[order.status] ?? order.status}
                     </span>
-                    <strong>${order.price.toLocaleString()}</strong>
+                    <strong>${order.total.toLocaleString()}</strong>
                     <span>{order.date}</span>
                   </div>
                 </div>

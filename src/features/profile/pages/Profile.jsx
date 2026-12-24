@@ -4,6 +4,7 @@ import { resolveCourseImage } from '@/features/courses/utils/courseImages';
 import { useProfile } from '@/features/profile/api/useProfile';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import { getDashboardPath } from '@/features/auth/constants/roles';
+import { ORDER_STATUS_LABELS } from '@/features/courses/constants/courseStatus';
 import AuthLoginModal from '@/features/auth/components/AuthLoginModal';
 import AccountHeader from '@/components/AccountHeader';
 import LoadingScreen from '@/components/LoadingScreen';
@@ -173,11 +174,21 @@ export default function Profile() {
                 <div key={order.id} className="order-item">
                   <div>
                     <p className="order-item__id">{order.id}</p>
-                    <p className="order-item__title">{order.title}</p>
+                    {order.items.map((item) => (
+                      <p key={item.courseId} className="order-item__title">
+                        {item.title}
+                        {order.items.length > 1 && <small>$ {item.price.toLocaleString()}</small>}
+                      </p>
+                    ))}
+                    {order.discount > 0 && (
+                      <p className="order-item__discount">
+                        優惠碼 {order.couponCode} −$ {order.discount.toLocaleString()}
+                      </p>
+                    )}
                   </div>
                   <div className="order-item__meta">
-                    <span>{order.date}</span>
-                    <strong>$ {order.price.toLocaleString()}</strong>
+                    <span>{order.date}・{ORDER_STATUS_LABELS[order.status]}</span>
+                    <strong>$ {order.total.toLocaleString()}</strong>
                   </div>
                 </div>
               ))}
