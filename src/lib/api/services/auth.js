@@ -1,4 +1,6 @@
 import { cleanText, fail, isPastDate, nextId, requireUser } from './common.js';
+import { getMyOrders } from './orders.js';
+import { getAchievements } from './study.js';
 
 const RESET_MINUTES = 30;
 const MIN_PASSWORD = 6;
@@ -12,11 +14,6 @@ export function createDefaultProfile(userId, account) {
     email: `${account}@triangle.com`,
     birthday: null,
     avatar: null,
-    achievements: [
-      { id: 1, label: '連續學習', value: '0 天' },
-      { id: 2, label: '累積學習時數', value: '0 小時' },
-      { id: 3, label: '完成課程', value: '0 門' },
-    ],
     myCourses: [],
     savedCourses: [],
   };
@@ -30,7 +27,10 @@ export function toPublicUser(user) {
   return { id: user.id, account: user.account, name: user.name, role: user.role ?? 'student' };
 }
 
-export function buildProfileResponse(user, profile, orders) {
+export function getMyProfile(store, userId) {
+  const user = store.list('users').find((item) => item.id === userId);
+  if (!user) throw fail(404, '找不到使用者');
+  const profile = store.getProfile(userId);
   return {
     user: toPublicUser(user),
     email: profile.email,
@@ -38,10 +38,10 @@ export function buildProfileResponse(user, profile, orders) {
     // 快速登入建立的帳號沒有密碼，設定頁不顯示變更密碼
     hasPassword: Boolean(user.password),
     avatar: profile.avatar,
-    achievements: profile.achievements,
+    achievements: getAchievements(store, userId),
     myCourses: profile.myCourses,
     savedCourses: profile.savedCourses,
-    orders: orders.map(({ id, date, title, price, status }) => ({ id, date, title, price, status })),
+    orders: getMyOrders(store, user),
   };
 }
 

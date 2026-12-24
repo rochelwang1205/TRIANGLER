@@ -75,32 +75,5 @@ db.courses = db.courses.map((course, index) => ({
 
 db.courseDetails = db.courses.map((course, index) => buildDetail(course, index));
 
-if (!db.orders) {
-  db.orders = [
-    {
-      id: '20240806-00000181',
-      userId: 1,
-      courseId: 7,
-      title: '托福寫作精修班',
-      price: 4800,
-      status: 'completed',
-      date: '2024-08-06',
-    },
-    {
-      id: '20240715-00000102',
-      userId: 1,
-      courseId: 2,
-      title: 'IELTS考試成功策略',
-      price: 5500,
-      status: 'completed',
-      date: '2024-07-15',
-    },
-  ];
-}
-
-db.userProfiles[0].orders = db.orders
-  .filter((order) => order.userId === 1)
-  .map(({ id, date, title, price, status }) => ({ id, date, title, price, status }));
-
 fs.writeFileSync(dbPath, `${JSON.stringify(db, null, 2)}\n`);
 console.log(`Generated ${db.courseDetails.length} course details`);

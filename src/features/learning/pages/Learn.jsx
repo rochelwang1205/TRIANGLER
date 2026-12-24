@@ -7,7 +7,7 @@ import LoadingScreen from '@/components/LoadingScreen';
 import Discussion from '../components/Discussion';
 import LessonPlayer from '../components/LessonPlayer';
 import ReviewModal from '../components/ReviewModal';
-import { useLearning, useSaveProgress } from '../api/useLearning';
+import { useLearning, useSaveProgress, useStudyTimer } from '../api/useLearning';
 
 function LessonList({ units, lessons, currentId, completed, showStatus, onSelect }) {
   return (
@@ -47,6 +47,8 @@ function LearnContent({ data, courseId }) {
   const [showReview, setShowReview] = useState(false);
   const { mutate: saveProgress, isPending, error } = useSaveProgress(courseId);
   const { course, units, lessons, enrolled, completedLessons, lastLessonId, myReview } = data;
+
+  useStudyTimer(courseId, enrolled);
 
   const wanted = searchParams.get('lesson') ?? lastLessonId;
   const index = Math.max(0, lessons.findIndex((lesson) => lesson.id === wanted));

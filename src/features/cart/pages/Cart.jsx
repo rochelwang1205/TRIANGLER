@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { MdDeleteOutline } from 'react-icons/md';
 import { useCart, CART_MAX } from '../context/CartContext';
 import { useAuth } from '@/features/auth/context/AuthContext';
+import CouponPicker from '../components/CouponPicker';
+import OrderItems from '../components/OrderItems';
+import OrderSummary from '../components/OrderSummary';
 import AuthLoginModal from '@/features/auth/components/AuthLoginModal';
 import { ListSkeleton } from '@/components/Skeleton';
 
 export default function Cart() {
-  const { items, removeItem, total, isFull, loading } = useCart();
+  const { items, isFull, loading } = useCart();
   const { isLoggedIn } = useAuth();
   const navigate = useNavigate();
   const [showLogin, setShowLogin] = useState(false);
@@ -40,25 +42,12 @@ export default function Cart() {
           ) : items.length === 0 ? (
             <p className="cart-box__empty">還沒有加入任何課程~</p>
           ) : (
-            <ul className="cart-items">
-              {items.map((item) => (
-                <li key={item.id} className="cart-item">
-                  <button type="button" className="cart-item__remove" onClick={() => removeItem(item.id)} aria-label="移除">
-                    <MdDeleteOutline size={20} />
-                  </button>
-                  <div className="cart-item__info">
-                    <h5>{item.title}</h5>
-                    <p className="cart-item__price">$ {item.price.toLocaleString()}</p>
-                    <button type="button" className="cart-item__discount">適用優惠方案</button>
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <>
+              <OrderItems />
+              <CouponPicker />
+            </>
           )}
-          <div className="cart-box__total">
-            <span>總計</span>
-            <strong>$ {total.toLocaleString()}</strong>
-          </div>
+          <OrderSummary />
         </div>
 
         <div className="cart-actions">

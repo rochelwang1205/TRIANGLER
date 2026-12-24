@@ -77,22 +77,22 @@ async function run() {
 
   await step('Cart add and purchase flow', async () => {
     await request('/cart', { method: 'DELETE' });
-    const add = await request('/cart', {
-      method: 'POST',
-      body: JSON.stringify({ courseId: 12 }),
-    });
-    assert(add.ok, 'add to cart failed');
+    for (const courseId of [3, 12]) {
+      const add = await request('/cart', { method: 'POST', body: JSON.stringify({ courseId }) });
+      assert(add.ok, 'add to cart failed');
+    }
 
     const purchase = await request('/purchase', {
       method: 'POST',
-      body: JSON.stringify({ paymentMethodId: 1 }),
+      body: JSON.stringify({ paymentMethodId: 1, couponCode: 'WELCOME10' }),
     });
-    assert(purchase.ok && purchase.data.orders.length === 1, 'purchase failed');
+    const { id: orderId, items, subtotal, discount, total } = purchase.data;
+    assert(purchase.ok && items.length === 2, 'purchase failed');
+    assert(discount === Math.round(subtotal / 10) && total === subtotal - discount, 'wrong total');
 
     const history = await request('/purchaseHistory');
-    assert(history.ok && history.data.some((order) => order.courseId === 12), 'order not in history');
+    assert(history.ok && history.data.some((order) => order.id === orderId), 'order not in history');
 
-    const orderId = purchase.data.orders[0].id;
     const one = await request(`/purchaseHistory/${orderId}`);
     assert(one.ok && one.data.id === orderId, 'get one order failed');
 
@@ -101,6 +101,16 @@ async function run() {
       body: JSON.stringify({ status: 'refunded' }),
     });
     assert(updated.ok && updated.data.status === 'refunded', 'update status failed');
+  });
+
+  await step('Study time is added to achievements', async () => {
+    const record = () =>
+      request('/learning/12/time', { method: 'POST', body: JSON.stringify({ seconds: 30 }) });
+    const first = await record();
+    const second = await record();
+    assert(second.ok && second.data.seconds === first.data.seconds + 30, 'study time not added');
+    const { data } = await request('/profile');
+    assert(!data.achievements[0].value.startsWith('0'), 'streak not counted');
   });
 
   await step('POST /auth/register creates profile', async () => {

@@ -3,9 +3,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery } from '@tanstack/react-query';
-import { MdDeleteOutline } from 'react-icons/md';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '@/features/auth/context/AuthContext';
+import CouponPicker from '../components/CouponPicker';
+import OrderItems from '../components/OrderItems';
+import OrderSummary from '../components/OrderSummary';
 import LoadingScreen from '@/components/LoadingScreen';
 import AuthLoginModal from '@/features/auth/components/AuthLoginModal';
 import { api } from '@/lib/api/api';
@@ -17,7 +19,7 @@ function FieldError({ message }) {
 }
 
 export default function Checkout() {
-  const { items, removeItem, total, loading } = useCart();
+  const { items, coupon, discount, loading } = useCart();
   const { isLoggedIn } = useAuth();
   const navigate = useNavigate();
   const { data: methods = [], isPending: methodsPending, error: methodsError } = useQuery({
@@ -67,7 +69,8 @@ export default function Checkout() {
       setShowLogin(true);
       return;
     }
-    navigate('/checkout/processing', { state: { paymentMethodId: method.id } });
+    const couponCode = discount > 0 ? coupon.code : null;
+    navigate('/checkout/processing', { state: { paymentMethodId: method.id, couponCode } });
   };
 
   if (!isLoggedIn) {
@@ -107,24 +110,9 @@ export default function Checkout() {
         <div className="checkout-grid">
           <section className="checkout-order">
             <h3>訂單資訊</h3>
-            <ul className="cart-items">
-              {items.map((item) => (
-                <li key={item.id} className="cart-item">
-                  <button type="button" className="cart-item__remove" onClick={() => removeItem(item.id)} aria-label="移除">
-                    <MdDeleteOutline size={20} />
-                  </button>
-                  <div className="cart-item__info">
-                    <h5>{item.title}</h5>
-                    <p className="cart-item__price">$ {item.price.toLocaleString()}</p>
-                    <button type="button" className="cart-item__discount">適用優惠方案</button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-            <div className="cart-box__total">
-              <span>總計</span>
-              <strong>$ {total.toLocaleString()}</strong>
-            </div>
+            <OrderItems />
+            <CouponPicker />
+            <OrderSummary />
           </section>
 
           <section className="checkout-payment">

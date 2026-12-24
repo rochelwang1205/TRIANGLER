@@ -2,6 +2,7 @@
 import fs from 'fs';
 import { createDefaultProfile } from '../../src/lib/api/services/auth.js';
 import { buildLessons, getCompletedLessons } from '../../src/lib/api/services/learning.js';
+import { fromSeed } from '../../src/lib/api/services/study.js';
 import { collections } from './collections.js';
 import { hashPassword } from './password.js';
 
@@ -81,7 +82,10 @@ export async function seed(client) {
   );
   await insertAll(client, 'profiles', data.userProfiles.map(withCompletedLessons));
 
+  await insertAll(client, 'studyLogs', fromSeed(data.studyLogs));
+
   for (const name of [
+    'coupons',
     'orders',
     'reviews',
     'discussions',

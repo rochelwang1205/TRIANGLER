@@ -1,5 +1,6 @@
 import { createContext, useContext, useMemo, useState, useCallback, useEffect } from 'react';
 import { api } from '@/lib/api/api';
+import { getDiscount } from '@/lib/api/services/coupons';
 import { useAuth } from '@/features/auth/context/AuthContext';
 
 export const CART_MAX = 3;
@@ -8,6 +9,7 @@ const CartContext = createContext(null);
 
 export function CartProvider({ children }) {
   const [items, setItems] = useState([]);
+  const [coupon, setCoupon] = useState(null);
   const [loading, setLoading] = useState(true);
   const { user } = useAuth();
 
@@ -54,15 +56,14 @@ export function CartProvider({ children }) {
     try {
       await api.clearCart();
       setItems([]);
+      setCoupon(null);
     } catch (err) {
       console.error(err);
     }
   }, []);
 
-  const total = useMemo(
-    () => items.reduce((sum, item) => sum + item.price, 0),
-    [items]
-  );
+  const subtotal = items.reduce((sum, item) => sum + item.price, 0);
+  const discount = getDiscount(coupon, subtotal);
 
   const value = useMemo(
     () => ({
@@ -71,12 +72,16 @@ export function CartProvider({ children }) {
       removeItem,
       clearCart,
       refreshCart,
-      total,
+      coupon,
+      setCoupon,
+      subtotal,
+      discount,
+      total: subtotal - discount,
       count: items.length,
       isFull: items.length >= CART_MAX,
       loading,
     }),
-    [items, addItem, removeItem, clearCart, refreshCart, total, loading]
+    [items, addItem, removeItem, clearCart, refreshCart, coupon, subtotal, discount, loading]
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

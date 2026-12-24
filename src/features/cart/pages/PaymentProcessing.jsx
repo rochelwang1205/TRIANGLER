@@ -9,9 +9,9 @@ import { queryKeys } from '@/lib/react-query/queryKeys';
 
 export default function PaymentProcessing() {
   const navigate = useNavigate();
-  const paymentMethodId = useLocation().state?.paymentMethodId;
+  const { paymentMethodId, couponCode } = useLocation().state ?? {};
   const queryClient = useQueryClient();
-  const { clearCart } = useCart();
+  const { clearCart, setCoupon } = useCart();
   const { isLoggedIn } = useAuth();
 
   useEffect(() => {
@@ -22,17 +22,20 @@ export default function PaymentProcessing() {
 
     const timer = setTimeout(async () => {
       try {
-        await api.purchase(paymentMethodId);
+        await api.purchase({ paymentMethodId, couponCode });
         await clearCart();
         queryClient.invalidateQueries({ queryKey: queryKeys.profile });
+        queryClient.invalidateQueries({ queryKey: ['coupons'] });
         navigate('/checkout/success', { replace: true });
-      } catch {
-        navigate('/checkout/failure', { replace: true });
+      } catch (error) {
+        // 優惠碼可能已失效，重新付款時需要再選一次
+        setCoupon(null);
+        navigate('/checkout/failure', { replace: true, state: { message: error.message } });
       }
     }, 2000);
 
     return () => clearTimeout(timer);
-  }, [navigate, clearCart, isLoggedIn, paymentMethodId, queryClient]);
+  }, [navigate, clearCart, setCoupon, isLoggedIn, paymentMethodId, couponCode, queryClient]);
 
   return (
     <main className="payment-status-page">

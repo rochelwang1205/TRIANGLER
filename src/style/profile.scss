@@ -275,6 +275,18 @@
     font-size: 0.95rem;
   }
 
+  &__title small {
+    margin-left: 0.5rem;
+    font-weight: 400;
+    color: #666;
+  }
+
+  &__discount {
+    margin: 0.25rem 0 0;
+    font-size: 0.85rem;
+    color: #666;
+  }
+
   &__meta {
     text-align: right;
     font-size: 0.85rem;

@@ -38,14 +38,19 @@ export default function OrderManagement() {
             <div key={order.id} className="admin-order-card admin-order-card--full">
               <div>
                 <p className="admin-order-card__id">{order.id}</p>
-                <p className="admin-order-card__title">{order.title}</p>
+                <p className="admin-order-card__title">{order.items.map((item) => item.title).join('、')}</p>
                 <p className="admin-order-card__user">用戶 ID：{order.userId}</p>
                 {order.paymentMethod && (
                   <p className="admin-order-card__user">付款方式：{order.paymentMethod}</p>
                 )}
+                {order.discount > 0 && (
+                  <p className="admin-order-card__user">
+                    優惠碼：{order.couponCode}，折抵 ${order.discount.toLocaleString()}
+                  </p>
+                )}
               </div>
               <div className="admin-order-card__meta">
-                <strong>${order.price.toLocaleString()}</strong>
+                <strong>${order.total.toLocaleString()}</strong>
                 <span>{order.date}</span>
                 <select
                   value={order.status}

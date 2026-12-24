@@ -6,12 +6,7 @@ import fs from 'fs';
 import { randomUUID } from 'crypto';
 import yaml from 'yaml';
 import swaggerUi from 'swagger-ui-express';
-import {
-  buildDefaultCourseDetail,
-  computeAdminStats,
-  generateOrderId,
-  mergeCourseWithDetail,
-} from './helpers.js';
+import { buildDefaultCourseDetail, mergeCourseWithDetail } from './helpers.js';
 import { setupDatabase } from './db/setup.js';
 import { withStore } from './db/store.js';
 import {
@@ -30,19 +25,20 @@ import {
   isLive,
   nextId,
   requireUser,
-  timestamp,
 } from '../src/lib/api/services/common.js';
 import * as auth from '../src/lib/api/services/auth.js';
 import { filterCourses } from '../src/lib/api/services/catalog.js';
+import * as coupons from '../src/lib/api/services/coupons.js';
 import * as learning from '../src/lib/api/services/learning.js';
+import * as orders from '../src/lib/api/services/orders.js';
 import * as platform from '../src/lib/api/services/platform.js';
+import * as study from '../src/lib/api/services/study.js';
 import * as teaching from '../src/lib/api/services/teaching.js';
 import { recommendCourses } from '../src/features/recommend/utils/recommendCourses.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT ?? 3001;
 const CART_MAX = 3;
-const ORDER_STATUSES = ['completed', 'pending', 'refunded', 'cancelled'];
 const ROLES = ['student', 'teacher', 'admin'];
 const UPLOADS_DIR = path.join(__dirname, 'uploads');
 const APP_URL = process.env.APP_URL ?? 'http://localhost:3000/TRIANGLER';
@@ -103,17 +99,6 @@ function addItem(store, name, values) {
 function replaceItem(store, name, item) {
   store.save(name, store.list(name).map((entry) => (entry.id === item.id ? item : entry)));
   return item;
-}
-
-function findOrder(store, id) {
-  const order = store.list('orders').find((item) => item.id === id);
-  if (!order) throw fail(404, '找不到訂單');
-  return order;
-}
-
-function setOrderStatus(store, order, status) {
-  if (!ORDER_STATUSES.includes(status)) throw fail(400, '訂單狀態不正確');
-  return replaceItem(store, 'orders', { ...order, status });
 }
 
 const newestFirst = (a, b) => new Date(b.createdAt) - new Date(a.createdAt);
@@ -275,19 +260,11 @@ app.post('/api/cart/merge-guest', handle((store, user, req) => {
 }));
 
 // --- 會員 ---
-function buildProfile(store, userId) {
-  return auth.buildProfileResponse(
-    store.list('users').find((item) => item.id === userId),
-    store.getProfile(userId),
-    store.list('orders').filter((order) => order.userId === userId)
-  );
-}
-
-app.get('/api/profile', handle((store, user) => buildProfile(store, requireUser(user).id)));
+app.get('/api/profile', handle((store, user) => auth.getMyProfile(store, requireUser(user).id)));
 
 app.patch('/api/settings/profile', handle((store, user, req) => {
   auth.updateProfile(store, user, req.body);
-  return buildProfile(store, user.id);
+  return auth.getMyProfile(store, user.id);
 }));
 
 app.patch('/api/settings/password', handle((store, user, req) => {
@@ -320,60 +297,29 @@ app.delete('/api/likeGoods/:courseId', handle((store, user, req) => {
 }));
 
 // --- 購買 ---
+app.get('/api/coupons', handle((store, user) => coupons.getCoupons(store, user)));
+
+app.post('/api/coupons/check', handle((store, user, req) =>
+  coupons.findUsableCoupon(store, user, req.body.code)));
+
 app.post('/api/purchase', handle((store, user, req) => {
   requireUser(user);
-  const items = getCart(store, memberCart(user));
-  if (!items.length) throw fail(400, '購物車是空的');
-
-  const paymentMethod = platform.findPaymentMethod(store, req.body.paymentMethodId).name;
-  const orders = items.map((item) => ({
-    id: generateOrderId(),
-    userId: user.id,
-    courseId: item.id,
-    title: item.title,
-    price: item.price,
-    status: 'completed',
-    paymentMethod,
-    date: timestamp().slice(0, 10),
-  }));
-  store.save('orders', [...store.list('orders'), ...orders]);
-
-  const profile = store.getProfile(user.id);
-  const added = items
-    .filter((item) => !profile.myCourses.some(({ courseId }) => courseId === item.id))
-    .map((item) => ({
-      courseId: item.id,
-      title: item.title,
-      image: findCourse(store, item.id).image,
-      progress: 0,
-      completedLessons: [],
-      lastStudy: timestamp(),
-    }));
-  store.saveProfile({ ...profile, myCourses: [...profile.myCourses, ...added] });
+  const order = orders.createOrder(store, user, {
+    courseIds: getCart(store, memberCart(user)).map((item) => item.id),
+    paymentMethodId: req.body.paymentMethodId,
+    couponCode: req.body.couponCode,
+  });
   setCart(store, memberCart(user), []);
-  return { orders };
+  return order;
 }, 201));
 
-function findOwnOrder(store, user, id) {
-  requireUser(user);
-  const order = findOrder(store, id);
-  if (order.userId !== user.id) throw fail(404, '找不到訂單');
-  return order;
-}
-
-app.get('/api/purchaseHistory', handle((store, user) => {
-  requireUser(user);
-  return store.list('orders').filter((order) => order.userId === user.id);
-}));
+app.get('/api/purchaseHistory', handle((store, user) => orders.getMyOrders(store, user)));
 
 app.get('/api/purchaseHistory/:id', handle((store, user, req) =>
-  findOwnOrder(store, user, req.params.id)));
+  orders.getMyOrder(store, user, req.params.id)));
 
-app.patch('/api/purchaseHistory/:id', handle((store, user, req) => {
-  const order = findOwnOrder(store, user, req.params.id);
-  if (req.body.status !== 'refunded') throw fail(400, '只能申請退款');
-  return setOrderStatus(store, order, req.body.status);
-}));
+app.patch('/api/purchaseHistory/:id', handle((store, user, req) =>
+  orders.refundMyOrder(store, user, req.params.id, req.body)));
 
 // --- 學習 ---
 app.get('/api/learning/:courseId', handle((store, user, req) =>
@@ -381,6 +327,9 @@ app.get('/api/learning/:courseId', handle((store, user, req) =>
 
 app.post('/api/learning/:courseId/progress', handle((store, user, req) =>
   learning.saveProgress(store, user, req.params.courseId, req.body)));
+
+app.post('/api/learning/:courseId/time', handle((store, user, req) =>
+  study.recordStudy(store, user, req.params.courseId, req.body)));
 
 app.put('/api/learning/:courseId/review', handle((store, user, req) =>
   learning.saveReview(store, user, req.params.courseId, req.body)));
@@ -441,26 +390,8 @@ app.post('/api/teacher/courses/:id/submit', handle((store, user, req) =>
 app.get('/api/teacher/courses/:id/reviews', handle((store, user, req) =>
   teaching.getReviewSummary(store, user, req.params.id)));
 
-app.get('/api/teacher/courses/:id/students', handle((store, user, req) => {
-  requireUser(user, ['teacher']);
-  const course = findCourse(store, req.params.id);
-  if (course.teacherId !== user.id) throw fail(404, '找不到課程');
-  return store
-    .list('orders')
-    .filter((order) => order.courseId === course.id && order.status === 'completed')
-    .map((order) => {
-      const profile = store.getProfile(order.userId);
-      const myCourse = profile.myCourses.find((item) => item.courseId === course.id);
-      return {
-        userId: order.userId,
-        name: store.list('users').find((item) => item.id === order.userId).name,
-        email: profile.email,
-        progress: myCourse?.progress ?? 0,
-        lastStudy: myCourse?.lastStudy ?? null,
-        purchasedAt: order.date,
-      };
-    });
-}));
+app.get('/api/teacher/courses/:id/students', handle((store, user, req) =>
+  orders.getCourseStudents(store, user, req.params.id)));
 
 const VIDEO_EXTENSIONS = { 'video/mp4': 'mp4', 'video/webm': 'webm' };
 
@@ -491,10 +422,8 @@ app.post(
 app.use('/api/media', express.static(UPLOADS_DIR));
 
 // --- 管理員 ---
-app.get('/api/admin/stats', handle((store, user) => {
-  requireUser(user, ['admin']);
-  return computeAdminStats(store.list('orders'), store.list('platformStats')[0]);
-}));
+app.get('/api/admin/stats', handle((store, user) =>
+  orders.getSalesStats(store, user, store.list('platformStats')[0].totalVisits)));
 
 app.get('/api/admin/courses', handle((store, user, req) => {
   requireUser(user, ['admin']);
@@ -511,15 +440,18 @@ app.patch('/api/admin/courses/:id/review', handle((store, user, req) =>
 app.patch('/api/admin/courses/:id/listing', handle((store, user, req) =>
   platform.updateListing(store, user, req.params.id, req.body)));
 
-app.get('/api/admin/orders', handle((store, user) => {
-  requireUser(user, ['admin']);
-  return [...store.list('orders')].sort((a, b) => b.date.localeCompare(a.date));
-}));
+app.get('/api/admin/orders', handle((store, user) => orders.getAllOrders(store, user)));
 
-app.patch('/api/admin/orders/:id', handle((store, user, req) => {
-  requireUser(user, ['admin']);
-  return setOrderStatus(store, findOrder(store, req.params.id), req.body.status);
-}));
+app.patch('/api/admin/orders/:id', handle((store, user, req) =>
+  orders.updateOrderStatus(store, user, req.params.id, req.body)));
+
+app.get('/api/admin/coupons', handle((store, user) => coupons.getAllCoupons(store, user)));
+
+app.post('/api/admin/coupons', handle((store, user, req) =>
+  coupons.createCoupon(store, user, req.body), 201));
+
+app.patch('/api/admin/coupons/:id', handle((store, user, req) =>
+  coupons.updateCoupon(store, user, req.params.id, req.body)));
 
 const withoutPassword = ({ password: _password, ...user }) => user;
 

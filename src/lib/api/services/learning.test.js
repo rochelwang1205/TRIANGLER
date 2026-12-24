@@ -25,7 +25,6 @@ beforeEach(() => {
     profiles: {
       1: {
         userId: 1,
-        achievements: [{ id: 3, label: '完成課程', value: '0 門' }],
         myCourses: [{ courseId: 7, progress: 50 }],
       },
     },
@@ -53,13 +52,12 @@ describe('learning access', () => {
 });
 
 describe('saveProgress', () => {
-  it('continues from the old percentage and counts finished courses', () => {
+  it('continues from the old percentage up to a finished course', () => {
     expect(getLearning(store, student, 7).completedLessons).toEqual(['1-1', '1-2']);
     expect(saveProgress(store, student, 7, { lessonId: '2-1', completed: true }).progress).toBe(75);
     saveProgress(store, student, 7, { lessonId: '3-1', completed: true });
     const profile = store.getProfile(1);
     expect(profile.myCourses[0].progress).toBe(100);
-    expect(profile.achievements[0].value).toBe('1 門');
     expect(saveProgress(store, student, 7, { lessonId: '1-1', completed: false }).progress).toBe(75);
   });
 

@@ -6,7 +6,7 @@ export function createMemoryStore({ profiles = {}, details = {}, ...collections 
       data[name] = items;
     },
     getProfile: (userId) =>
-      profiles[userId] ?? { userId, achievements: [], myCourses: [], savedCourses: [] },
+      profiles[userId] ?? { userId, myCourses: [], savedCourses: [] },
     saveProfile: (profile) => {
       profiles[profile.userId] = profile;
     },

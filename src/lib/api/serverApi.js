@@ -140,10 +140,21 @@ export const serverApi = {
     return request(`/likeGoods/${courseId}`, { method: 'DELETE' });
   },
 
-  purchase(paymentMethodId) {
+  getCoupons() {
+    return request('/coupons');
+  },
+
+  checkCoupon(code) {
+    return request('/coupons/check', {
+      method: 'POST',
+      body: JSON.stringify({ code }),
+    });
+  },
+
+  purchase(data) {
     return request('/purchase', {
       method: 'POST',
-      body: JSON.stringify({ paymentMethodId }),
+      body: JSON.stringify(data),
     });
   },
 
@@ -170,6 +181,13 @@ export const serverApi = {
     return request(`/learning/${courseId}/progress`, {
       method: 'POST',
       body: JSON.stringify(data),
+    });
+  },
+
+  recordStudy(courseId, seconds) {
+    return request(`/learning/${courseId}/time`, {
+      method: 'POST',
+      body: JSON.stringify({ seconds }),
     });
   },
 
@@ -290,6 +308,24 @@ export const serverApi = {
 
   updateAdminOrder(id, data) {
     return request(`/admin/orders/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  },
+
+  getAdminCoupons() {
+    return request('/admin/coupons');
+  },
+
+  createCoupon(data) {
+    return request('/admin/coupons', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  updateCoupon(id, data) {
+    return request(`/admin/coupons/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(data),
     });

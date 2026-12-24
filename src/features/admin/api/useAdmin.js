@@ -179,3 +179,18 @@ export function useUpdatePaymentMethod() {
     queryKeys.paymentMethods
   );
 }
+
+export function useAdminCoupons() {
+  return useQuery({
+    queryKey: queryKeys.admin.coupons,
+    queryFn: () => api.getAdminCoupons(),
+  });
+}
+
+export function useSaveCoupon() {
+  return useAdminMutation(
+    ({ id, ...data }) => (id ? api.updateCoupon(id, data) : api.createCoupon(data)),
+    queryKeys.admin.coupons,
+    ['coupons']
+  );
+}

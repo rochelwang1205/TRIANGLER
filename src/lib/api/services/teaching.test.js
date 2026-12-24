@@ -18,7 +18,7 @@ beforeEach(() => {
   store = createMemoryStore({
     courses: [],
     users: [{ id: 5, role: 'admin' }],
-    profiles: { 1: { userId: 1, achievements: [], myCourses: [{ courseId: 1 }] } },
+    profiles: { 1: { userId: 1, myCourses: [{ courseId: 1 }] } },
   });
 });
 

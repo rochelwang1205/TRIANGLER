@@ -89,19 +89,8 @@ const users = {
     await client.query(
       `SELECT setval(pg_get_serial_sequence('users', 'id'), (SELECT max(id) FROM users))`
     );
-    await saveAchievements(client, profile);
   },
 };
-
-async function saveAchievements(client, { userId, achievements }) {
-  await client.query('DELETE FROM user_achievements WHERE user_id = $1', [userId]);
-  for (const { id, label, value } of achievements) {
-    await client.query(
-      'INSERT INTO user_achievements (user_id, id, label, value) VALUES ($1, $2, $3, $4)',
-      [userId, id, label, value]
-    );
-  }
-}
 
 async function saveEnrollments(client, { userId, myCourses }) {
   const courseIds = myCourses.map((item) => item.courseId);
@@ -154,7 +143,6 @@ async function saveProfile(client, profile) {
     profile.birthday,
     profile.avatar,
   ]);
-  await saveAchievements(client, profile);
   await saveEnrollments(client, profile);
   await saveFavorites(client, profile);
 }
@@ -165,10 +153,6 @@ const profiles = {
   update: saveProfile,
   async load(client) {
     const people = await selectAll(client, 'SELECT id, email, birthday, avatar FROM users');
-    const achievements = groupBy(
-      await selectAll(client, 'SELECT * FROM user_achievements ORDER BY id'),
-      'user_id'
-    );
     const enrollments = groupBy(
       await selectAll(
         client,
@@ -194,7 +178,6 @@ const profiles = {
       email: person.email,
       birthday: person.birthday,
       avatar: person.avatar,
-      achievements: achievements(person.id).map(({ id, label, value }) => ({ id, label, value })),
       myCourses: enrollments(person.id).map((row) => ({
         courseId: row.course_id,
         title: row.title,
@@ -399,6 +382,29 @@ const discussions = {
   },
 };
 
+async function saveStudyLog(client, { userId, courseId, date, seconds }) {
+  await client.query(
+    `INSERT INTO study_logs (user_id, course_id, studied_on, seconds) VALUES ($1, $2, $3, $4)
+     ON CONFLICT (user_id, course_id, studied_on) DO UPDATE SET seconds = excluded.seconds`,
+    [userId, courseId, date, seconds]
+  );
+}
+
+const studyLogs = {
+  key: (item) => `${item.userId}:${item.courseId}:${item.date}`,
+  async load(client) {
+    const rows = await selectAll(client, 'SELECT * FROM study_logs ORDER BY studied_on');
+    return rows.map((row) => ({
+      userId: row.user_id,
+      courseId: row.course_id,
+      date: row.studied_on,
+      seconds: row.seconds,
+    }));
+  },
+  insert: saveStudyLog,
+  update: saveStudyLog,
+};
+
 // --- 購物車：屬於會員或訪客，名稱與價格一律用課程目前的資料 ---
 const cartItems = {
   key: (item) => `${item.userId}:${item.guestId}:${item.courseId}`,
@@ -431,6 +437,51 @@ const cartItems = {
   },
 };
 
+// --- 訂單 ---
+const ordersTable = table(
+  'orders',
+  {
+    id: 'id',
+    userId: 'user_id',
+    subtotal: 'subtotal',
+    discount: 'discount',
+    total: 'total',
+    couponCode: 'coupon_code',
+    paymentMethod: 'payment_method',
+    status: 'status',
+    date: 'ordered_on',
+  },
+  { autoId: false, orderBy: 'date' }
+);
+
+const orders = {
+  ...ordersTable,
+  async load(client) {
+    const items = groupBy(
+      await selectAll(client, 'SELECT * FROM order_items ORDER BY course_id'),
+      'order_id'
+    );
+    return (await ordersTable.load(client)).map((order) => ({
+      ...order,
+      items: items(order.id).map((row) => ({
+        courseId: row.course_id,
+        title: row.title,
+        price: row.price,
+      })),
+    }));
+  },
+  // 訂單成立後只會更新狀態，明細不再變動
+  async insert(client, order) {
+    await ordersTable.insert(client, order);
+    for (const { courseId, title, price } of order.items) {
+      await client.query(
+        'INSERT INTO order_items (order_id, course_id, title, price) VALUES ($1, $2, $3, $4)',
+        [order.id, courseId, title, price]
+      );
+    }
+  },
+};
+
 // --- 網站內容（只讀） ---
 const readOnly = (sql, toItem = (row) => row) => ({
   load: async (client) => (await selectAll(client, sql)).map(toItem),
@@ -459,20 +510,19 @@ export const collections = {
   courses,
   courseDetails,
   cartItems,
-  orders: table(
-    'orders',
-    {
-      id: 'id',
-      userId: 'user_id',
-      courseId: 'course_id',
-      title: 'title',
-      price: 'price',
-      status: 'status',
-      paymentMethod: 'payment_method',
-      date: 'ordered_on',
-    },
-    { autoId: false, orderBy: 'date' }
-  ),
+  coupons: table('coupons', {
+    id: 'id',
+    code: 'code',
+    name: 'name',
+    type: 'discount_type',
+    value: 'value',
+    minSpend: 'min_spend',
+    expiresOn: 'expires_on',
+    listed: 'is_listed',
+    enabled: 'enabled',
+  }),
+  orders,
+  studyLogs,
   reviews,
   discussions,
   notifications: table('notifications', {

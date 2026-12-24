@@ -8,6 +8,7 @@ export const queryKeys = {
   tags: ['tags'],
   ads: ['ads'],
   paymentMethods: ['paymentMethods'],
+  coupons: (userId) => ['coupons', userId ?? 'guest'],
   popularSearches: ['popularSearches'],
   testimonials: ['testimonials'],
   faq: ['faq'],
@@ -29,5 +30,6 @@ export const queryKeys = {
     ads: ['admin', 'ads'],
     announcements: ['admin', 'announcements'],
     paymentMethods: ['admin', 'paymentMethods'],
+    coupons: ['admin', 'coupons'],
   },
 };

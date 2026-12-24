@@ -35,6 +35,7 @@ const CourseReview = lazy(() => import('@/features/admin/pages/CourseReview'));
 const OrderManagement = lazy(() => import('@/features/admin/pages/OrderManagement'));
 const UserManagement = lazy(() => import('@/features/admin/pages/UserManagement'));
 const PaymentManagement = lazy(() => import('@/features/admin/pages/PaymentManagement'));
+const CouponManagement = lazy(() => import('@/features/admin/pages/CouponManagement'));
 const TagManagement = lazy(() => import('@/features/admin/pages/TagManagement'));
 const AnnouncementManagement = lazy(() => import('@/features/admin/pages/AnnouncementManagement'));
 const AdManagement = lazy(() => import('@/features/admin/pages/AdManagement'));
@@ -101,6 +102,11 @@ function App() {
               <Route path="/admin/payments" element={
                 <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
                   <PaymentManagement />
+                </ProtectedRoute>
+              } />
+              <Route path="/admin/coupons" element={
+                <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
+                  <CouponManagement />
                 </ProtectedRoute>
               } />
               <Route path="/admin/tags" element={

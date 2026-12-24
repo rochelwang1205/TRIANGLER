@@ -3,8 +3,11 @@ import { saveLocalMedia } from '@/lib/media/localMedia';
 import { isLive } from './services/common';
 import { filterCourses } from './services/catalog';
 import * as auth from './services/auth';
+import * as coupons from './services/coupons';
 import * as learning from './services/learning';
+import * as orders from './services/orders';
 import * as platform from './services/platform';
+import * as study from './services/study';
 import * as teaching from './services/teaching';
 
 const USERS_KEY = 'triangle_mock_users';
@@ -13,6 +16,7 @@ const ORDERS_KEY = 'triangle_orders';
 const COURSES_KEY = 'triangle_courses';
 const NOTIFICATIONS_KEY = 'triangle_notifications';
 const ADS_KEY = 'triangle_ads';
+const STUDY_LOGS_KEY = 'triangle_study_logs';
 const DATA_URL = `${import.meta.env.BASE_URL}data/db.json`;
 const DEMO_ACCOUNT = 'demo_user';
 
@@ -24,12 +28,6 @@ async function loadDb() {
   if (!response.ok) throw new Error('無法載入靜態資料');
   dbCache = await response.json();
   return dbCache;
-}
-
-function generateOrderId() {
-  const date = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-  const seq = String(Math.floor(Math.random() * 90000000) + 10000000);
-  return `${date}-${seq}`;
 }
 
 function mergeCourseWithDetail(course, detail) {
@@ -134,13 +132,22 @@ function saveProfiles(profiles) {
   localStorage.setItem(PROFILES_KEY, JSON.stringify(profiles));
 }
 
+// 瀏覽器可能還存著舊格式的訂單（一筆訂單一門課、沒有優惠碼）
+function withItems({ courseId, title, price, ...order }) {
+  if (order.items) return order;
+  return {
+    ...order,
+    items: [{ courseId, title, price }],
+    subtotal: price,
+    discount: 0,
+    total: price,
+    couponCode: null,
+  };
+}
+
 function getOrders(db) {
   const stored = localStorage.getItem(ORDERS_KEY);
-  if (stored) return JSON.parse(stored);
-
-  const initial = db.orders || [];
-  localStorage.setItem(ORDERS_KEY, JSON.stringify(initial));
-  return initial;
+  return stored ? JSON.parse(stored).map(withItems) : db.orders;
 }
 
 function saveOrders(orders) {
@@ -212,10 +219,23 @@ function saveAds(ads) {
   localStorage.setItem(ADS_KEY, JSON.stringify(ads));
 }
 
+function getStudyLogs(db) {
+  const stored = localStorage.getItem(STUDY_LOGS_KEY);
+  if (stored) return JSON.parse(stored);
+  const initial = study.fromSeed(db.studyLogs);
+  saveStudyLogs(initial);
+  return initial;
+}
+
+function saveStudyLogs(logs) {
+  localStorage.setItem(STUDY_LOGS_KEY, JSON.stringify(logs));
+}
+
 const COLLECTIONS = {
   users: [getUsers, saveUsers],
   courses: [getMutableCourses, saveCourses],
   orders: [getOrders, saveOrders],
+  studyLogs: [getStudyLogs, saveStudyLogs],
   notifications: [getNotifications, saveNotifications],
   ads: [getAds, saveAds],
 };
@@ -243,21 +263,6 @@ async function getStore() {
     getCourseDetail: (course) =>
       db.courseDetails?.find((item) => item.courseId === course.id) ??
       buildDefaultCourseDetail(course),
-  };
-}
-
-function computeAdminStats(orders, platformStats = {}) {
-  const cutoff = new Date();
-  cutoff.setDate(cutoff.getDate() - 30);
-  const cutoffStr = cutoff.toISOString().slice(0, 10);
-  const recent = orders.filter((o) => o.status === 'completed' && o.date >= cutoffStr);
-  const totalSales = recent.reduce((sum, o) => sum + o.price, 0);
-  const totalOrders = recent.length;
-  return {
-    totalVisits: platformStats.totalVisits ?? 0,
-    totalSales,
-    totalOrders,
-    avgOrderValue: totalOrders ? Math.round(totalSales / totalOrders) : 0,
   };
 }
 
@@ -451,12 +456,7 @@ export const staticApi = {
   },
 
   async getProfile() {
-    const user = requireUser();
-    const db = await loadDb();
-    const account = getUsers(db).find((item) => item.id === user.id);
-    if (!account) throw new Error('找不到使用者');
-    const orders = getOrders(db).filter((order) => order.userId === user.id);
-    return auth.buildProfileResponse(account, getProfileForUser(db, user.id), orders);
+    return auth.getMyProfile(await getStore(), requireUser().id);
   },
 
   async addLikeGoods(courseId) {
@@ -500,82 +500,37 @@ export const staticApi = {
     return { savedCourses: profile.savedCourses };
   },
 
-  async purchase(paymentMethodId) {
-    const user = requireUser();
-    const db = await loadDb();
-    const items = this._readCart();
-    if (!items.length) throw new Error('購物車是空的');
+  async getCoupons() {
+    return coupons.getCoupons(await getStore(), getCurrentUser());
+  },
 
-    const paymentMethod = platform.findPaymentMethod(await getStore(), paymentMethodId).name;
+  async checkCoupon(code) {
+    return coupons.findUsableCoupon(await getStore(), getCurrentUser(), code);
+  },
 
-    const orders = getOrders(db);
-    const profiles = getProfiles(db);
-    const profile = getProfileForUser(db, user.id);
-
-    const createdOrders = items.map((item) => {
-      const courses = getMutableCourses(db);
-      const course = courses.find((c) => c.id === item.id);
-      const order = {
-        id: generateOrderId(),
-        userId: user.id,
-        courseId: item.id,
-        title: course?.title || item.title,
-        price: item.price,
-        status: 'completed',
-        paymentMethod,
-        date: new Date().toISOString().slice(0, 10),
-      };
-      orders.push(order);
-
-      if (course && !profile.myCourses.some((c) => c.courseId === course.id)) {
-        profile.myCourses.push({
-          courseId: course.id,
-          title: course.title,
-          image: course.image,
-          progress: 0,
-          lastStudy: new Date().toISOString().slice(0, 16).replace('T', ' '),
-        });
-      }
-      return order;
+  async purchase(data) {
+    const order = orders.createOrder(await getStore(), getCurrentUser(), {
+      ...data,
+      courseIds: this._readCart().map((item) => item.id),
     });
-
-    const completedCount = profile.myCourses.filter((item) => item.progress >= 100).length;
-    profile.achievements = profile.achievements.map((item) =>
-      item.label === '完成課程' ? { ...item, value: `${completedCount} 門` } : item
-    );
-
-    profiles[user.id] = profile;
-    saveProfiles(profiles);
-    saveOrders(orders);
     this._saveCart([]);
-
-    return { orders: createdOrders };
-  },
-
-  async getPurchaseHistory() {
-    const user = requireUser();
-    const db = await loadDb();
-    return getOrders(db).filter((order) => order.userId === user.id);
-  },
-
-  async getPurchaseOne(id) {
-    const user = requireUser();
-    const db = await loadDb();
-    const order = getOrders(db).find((item) => item.id === id && item.userId === user.id);
-    if (!order) throw new Error('找不到訂單');
     return order;
   },
 
-  async updatePurchaseStatus(id, status) {
-    const user = requireUser();
-    const db = await loadDb();
-    const orders = getOrders(db);
-    const index = orders.findIndex((item) => item.id === id && item.userId === user.id);
-    if (index === -1) throw new Error('找不到訂單');
+  async getPurchaseHistory() {
+    return orders.getMyOrders(await getStore(), getCurrentUser());
+  },
 
-    orders[index] = { ...orders[index], status };
-    saveOrders(orders);
-    return orders[index];
+  async getPurchaseOne(id) {
+    return orders.getMyOrder(await getStore(), getCurrentUser(), id);
+  },
+
+  async updatePurchaseStatus(id, status) {
+    return orders.refundMyOrder(await getStore(), getCurrentUser(), id, { status });
+  },
+
+  async recordStudy(courseId, seconds) {
+    return study.recordStudy(await getStore(), getCurrentUser(), courseId, { seconds });
   },
 
   async getLearning(courseId) {
@@ -672,37 +627,12 @@ export const staticApi = {
   },
 
   async getTeacherCourseStudents(id) {
-    const user = requireUser();
-    if (user.role !== 'teacher') throw new Error('權限不足');
-    const db = await loadDb();
-    const courses = getMutableCourses(db);
-    const course = courses.find((c) => c.id === Number(id) && c.teacherId === user.id);
-    if (!course) throw new Error('找不到課程');
-
-    const orders = getOrders(db).filter(
-      (o) => o.courseId === course.id && o.status === 'completed'
-    );
-    const users = getUsers(db);
-    return orders.map((order) => {
-      const student = users.find((u) => u.id === order.userId);
-      const profile = getProfileForUser(db, order.userId);
-      const myCourse = profile.myCourses?.find((c) => c.courseId === course.id);
-      return {
-        userId: order.userId,
-        name: student?.name ?? '未知',
-        email: profile.email ?? '',
-        progress: myCourse?.progress ?? 0,
-        lastStudy: myCourse?.lastStudy ?? null,
-        purchasedAt: order.date,
-      };
-    });
+    return orders.getCourseStudents(await getStore(), getCurrentUser(), id);
   },
 
   async getAdminStats() {
-    const user = requireUser();
-    if (user.role !== 'admin') throw new Error('權限不足');
-    const db = await loadDb();
-    return computeAdminStats(getOrders(db), db.platformStats ?? {});
+    const { platformStats } = await loadDb();
+    return orders.getSalesStats(await getStore(), getCurrentUser(), platformStats.totalVisits);
   },
 
   async getAdminCourses(params = {}) {
@@ -723,22 +653,23 @@ export const staticApi = {
   },
 
   async getAdminOrders() {
-    const user = requireUser();
-    if (user.role !== 'admin') throw new Error('權限不足');
-    const db = await loadDb();
-    return getOrders(db).sort((a, b) => b.date.localeCompare(a.date));
+    return orders.getAllOrders(await getStore(), getCurrentUser());
   },
 
-  async updateAdminOrder(id, { status }) {
-    const user = requireUser();
-    if (user.role !== 'admin') throw new Error('權限不足');
-    const db = await loadDb();
-    const orders = getOrders(db);
-    const index = orders.findIndex((o) => o.id === id);
-    if (index === -1) throw new Error('找不到訂單');
-    orders[index] = { ...orders[index], status };
-    saveOrders(orders);
-    return orders[index];
+  async updateAdminOrder(id, data) {
+    return orders.updateOrderStatus(await getStore(), getCurrentUser(), id, data);
+  },
+
+  async getAdminCoupons() {
+    return coupons.getAllCoupons(await getStore(), getCurrentUser());
+  },
+
+  async createCoupon(data) {
+    return coupons.createCoupon(await getStore(), getCurrentUser(), data);
+  },
+
+  async updateCoupon(id, data) {
+    return coupons.updateCoupon(await getStore(), getCurrentUser(), id, data);
   },
 
   async getAdminUsers() {
