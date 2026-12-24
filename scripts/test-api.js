@@ -1,4 +1,21 @@
+import fs from 'fs';
+import yaml from 'yaml';
+
 const BASE = process.env.API_BASE || 'http://localhost:3001/api';
+
+const readFile = (path) => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
+
+// swagger.yaml 記錄的所有端點；requiresLogin 表示標示了 cookieAuth
+function getEndpoints() {
+  const { paths } = yaml.parse(readFile('../server/swagger.yaml'));
+  return Object.entries(paths).flatMap(([path, operations]) =>
+    Object.entries(operations).map(([method, { security }]) => ({
+      method: method.toUpperCase(),
+      path,
+      requiresLogin: Boolean(security),
+    }))
+  );
+}
 
 // 模擬瀏覽器：保存伺服器寫入的 cookie，之後的請求自動帶上
 function createClient() {
@@ -105,7 +122,7 @@ async function run() {
 
   await step('Study time is added to achievements', async () => {
     const record = () =>
-      request('/learning/12/time', { method: 'POST', body: JSON.stringify({ seconds: 30 }) });
+      request('/learning/2/time', { method: 'POST', body: JSON.stringify({ seconds: 30 }) });
     const first = await record();
     const second = await record();
     assert(second.ok && second.data.seconds === first.data.seconds + 30, 'study time not added');
@@ -168,6 +185,62 @@ async function run() {
     await guest('/cart', { method: 'POST', body: JSON.stringify({ courseId: 1 }) });
     assert((await guest('/cart')).data.items.length === 1, 'guest cart not saved');
     assert((await other('/cart')).data.items.length === 0, 'guest cart is shared');
+  });
+
+  await step('Every endpoint is documented', async () => {
+    const pattern = /app\.(get|post|put|patch|delete)\(\s*'\/api(\/[^']+)'/g;
+    const routes = [...readFile('../server/server.js').matchAll(pattern)].map(
+      ([, method, path]) => `${method.toUpperCase()} ${path.replace(/:(\w+)/g, '{$1}')}`
+    );
+    const documented = getEndpoints().map(({ method, path }) => `${method} ${path}`);
+    const missing = routes.filter((route) => !documented.includes(route));
+    assert(routes.length > 50 && !missing.length, `missing: ${missing.join(', ')}`);
+  });
+
+  await step('Protected endpoints reject guests and other roles', async () => {
+    const post = (body) => ({ method: 'POST', body: JSON.stringify(body) });
+    const [guest, student] = [createClient(), createClient()];
+    await student('/auth/social', post({ provider: 'facebook' }));
+    const wrong = [];
+    const expectStatus = async (client, { method, path }, status) => {
+      const options = method === 'GET' ? {} : { method, body: '{}' };
+      const res = await client(path.replace(/\{\w+\}/g, '1'), options);
+      if (res.status !== status) wrong.push(`${method} ${path} → ${res.status}`);
+    };
+    for (const endpoint of getEndpoints()) {
+      const staffOnly = /^\/(admin|teacher|media)\b/.test(endpoint.path);
+      if (staffOnly && !endpoint.requiresLogin) wrong.push(`${endpoint.path} is not protected`);
+      if (endpoint.requiresLogin) await expectStatus(guest, endpoint, 401);
+      if (staffOnly) await expectStatus(student, endpoint, 403);
+    }
+    assert(!wrong.length, wrong.join(', '));
+  });
+
+  await step('Security headers and errors without internals', async () => {
+    const res = await fetch(`${BASE}/courses/1`);
+    assert(res.headers.get('x-content-type-options') === 'nosniff', 'nosniff missing');
+    assert(!res.headers.get('x-powered-by'), 'x-powered-by is exposed');
+    const broken = await createClient()('/auth/login', { method: 'POST', body: '{' });
+    assert(broken.status === 400 && broken.data.message === '請求內容格式錯誤或太大', 'raw error');
+  });
+
+  await step('Forgot password does not reveal accounts', async () => {
+    const ask = (account) =>
+      createClient()('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ account }) });
+    const [known, unknown] = [await ask('teacher_sarah'), await ask('nobody')];
+    assert(known.ok && JSON.stringify(known) === JSON.stringify(unknown), 'answers differ');
+  });
+
+  await step('Uploads must be real videos', async () => {
+    const teacher = createClient();
+    const account = { account: 'teacher_sarah', password: 'TriangleDemo2026' };
+    await teacher('/auth/login', { method: 'POST', body: JSON.stringify(account) });
+    const fake = await teacher('/media', {
+      method: 'POST',
+      headers: { 'Content-Type': 'video/mp4' },
+      body: '<script>alert(1)</script>',
+    });
+    assert(fake.status === 400, `fake video returned ${fake.status}`);
   });
 
   await step('Repeated wrong passwords are blocked', async () => {

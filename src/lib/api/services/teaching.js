@@ -2,6 +2,7 @@ import { cleanText, fail, findCourse, nextId, notify, requireUser } from './comm
 import { getCourseReviews } from './learning.js';
 
 const MAX_PRICE = 1_000_000;
+const EDITABLE = ['draft', 'rejected'];
 const TEXT_FIELDS = ['title', 'tag', 'level', 'dept', 'courseType', 'description'];
 const IMAGE_URL = /^(\/images\/|data:image\/(jpeg|png|webp);base64,)/;
 const VIDEO_URL = /^(idb:|\/api\/media\/)[\w.-]+$/;
@@ -84,6 +85,7 @@ function replaceCourse(store, course) {
 export function updateCourse(store, user, courseId, data) {
   const course = findOwnCourse(store, user, courseId);
   if (course.status === 'published') throw fail(400, '已上架課程無法直接編輯，請聯繫管理員');
+  if (!EDITABLE.includes(course.status)) throw fail(400, '審核中的課程無法編輯，請等待審核結果');
   return replaceCourse(store, { ...course, ...cleanCourse(data) });
 }
 
@@ -101,7 +103,7 @@ export function getMissingFields(course) {
 
 export function submitCourse(store, user, courseId) {
   const course = findOwnCourse(store, user, courseId);
-  if (!['draft', 'rejected'].includes(course.status)) throw fail(400, '此課程狀態無法提交審核');
+  if (!EDITABLE.includes(course.status)) throw fail(400, '此課程狀態無法提交審核');
   const missing = getMissingFields(course);
   if (missing.length) throw fail(400, `送審前請補上：${missing.join('、')}`);
 

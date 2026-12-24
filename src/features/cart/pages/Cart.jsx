@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useCart, CART_MAX } from '../context/CartContext';
+import { useCart } from '../context/CartContext';
+import { CART_MAX } from '@/lib/api/services/cart';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import CouponPicker from '../components/CouponPicker';
 import OrderItems from '../components/OrderItems';

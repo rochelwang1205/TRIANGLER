@@ -11,9 +11,10 @@ import { FieldError } from './Login';
 function MailSent({ mail, onClose }) {
   return (
     <>
-      <h5>已發送密碼重設信件</h5>
+      <h5>已收到重設密碼的申請</h5>
       <p className="auth-note">
-        信件已寄到 {mail.email}，請在 {mail.minutes} 分鐘內點擊信中的連結設定新密碼。
+        如果帳號存在，信件會寄到註冊的信箱，請在 {mail.minutes} 分鐘內點擊信中的連結設定新密碼。
+        使用快速登入的帳號沒有密碼，不會收到信件。
       </p>
       {mail.demoToken && (
         <div className="auth-mail">

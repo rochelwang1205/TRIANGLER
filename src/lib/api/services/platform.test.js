@@ -84,7 +84,7 @@ describe('ads', () => {
     platform.createAd(store, admin, { title: 'B', link: 'https://example.com' });
     platform.updateAd(store, admin, 1, { active: false });
     expect(platform.getActiveAds(store).map((ad) => ad.title)).toEqual(['B']);
-    ['javascript:alert(1)', '//evil.example', 'explore'].forEach((link) =>
+    ['javascript:alert(1)', '//evil.example', '/\\evil.example', 'explore'].forEach((link) =>
       expect(() => platform.createAd(store, admin, { title: 'C', link })).toThrow('連結')
     );
   });

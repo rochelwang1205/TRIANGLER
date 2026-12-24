@@ -1,3 +1,4 @@
+import { ownsCourse } from './cart.js';
 import { fail, findCourse, isLive, requireUser, timestamp } from './common.js';
 import { findUsableCoupon, getDiscount } from './coupons.js';
 import { findPaymentMethod } from './platform.js';
@@ -17,6 +18,9 @@ export function createOrder(store, user, { courseIds, paymentMethodId, couponCod
   const courses = courseIds.map((id) => findCourse(store, id));
   const unavailable = courses.find((course) => !isLive(course));
   if (unavailable) throw fail(400, `「${unavailable.title}」目前無法購買，請先移出購物車`);
+
+  const owned = courses.find((course) => ownsCourse(store, user, course.id));
+  if (owned) throw fail(400, `你已經擁有「${owned.title}」，請先移出購物車`);
 
   const method = findPaymentMethod(store, paymentMethodId);
   const coupon = couponCode ? findUsableCoupon(store, user, couponCode) : null;
@@ -40,19 +44,40 @@ export function createOrder(store, user, { courseIds, paymentMethodId, couponCod
   };
   store.save('orders', [...store.list('orders'), order]);
 
-  const profile = store.getProfile(user.id);
-  const added = courses
-    .filter((course) => !profile.myCourses.some((item) => item.courseId === course.id))
-    .map(({ id, title, image }) => ({
-      courseId: id,
-      title,
-      image,
-      progress: 0,
-      completedLessons: [],
-      lastStudy: timestamp(),
-    }));
-  store.saveProfile({ ...profile, myCourses: [...profile.myCourses, ...added] });
+  enroll(store, order);
   return order;
+}
+
+function enroll(store, { userId, items }) {
+  const profile = store.getProfile(userId);
+  const added = items
+    .filter(({ courseId }) => !profile.myCourses.some((item) => item.courseId === courseId))
+    .map(({ courseId }) => {
+      const { title, image } = findCourse(store, courseId);
+      return {
+        courseId,
+        title,
+        image,
+        progress: 0,
+        completedLessons: [],
+        lastStudy: timestamp(),
+      };
+    });
+  store.saveProfile({ ...profile, myCourses: [...profile.myCourses, ...added] });
+}
+
+// 退款、取消後不能再上課；同一門課還有其他已付款的訂單時保留
+function unenroll(store, { userId, items }) {
+  const paid = store
+    .list('orders')
+    .filter((order) => order.userId === userId && order.status === 'completed')
+    .flatMap((order) => order.items.map((item) => item.courseId));
+  const removed = items.map((item) => item.courseId).filter((id) => !paid.includes(id));
+  const profile = store.getProfile(userId);
+  store.saveProfile({
+    ...profile,
+    myCourses: profile.myCourses.filter((item) => !removed.includes(item.courseId)),
+  });
 }
 
 function setStatus(store, order, status) {
@@ -61,6 +86,8 @@ function setStatus(store, order, status) {
     'orders',
     store.list('orders').map((item) => (item.id === order.id ? updated : item))
   );
+  if (status === 'completed') enroll(store, updated);
+  else unenroll(store, updated);
   return updated;
 }
 
@@ -81,6 +108,7 @@ export function getMyOrder(store, user, id) {
 export function refundMyOrder(store, user, id, { status }) {
   const order = getMyOrder(store, user, id);
   if (status !== 'refunded') throw fail(400, '只能申請退款');
+  if (order.status !== 'completed') throw fail(400, '只有已付款的訂單可以退款');
   return setStatus(store, order, status);
 }
 

@@ -12,7 +12,8 @@ export const TAG_STYLES = ['yellow', 'blue', 'purple', 'green', 'red'];
 export const ANNOUNCEMENT_TYPES = ['系統公告', '課程消息', '優惠活動'];
 
 const AD_IMAGE = /^(\/images\/|data:image\/(jpeg|png|webp);base64,)/;
-const AD_LINK = /^(\/(?!\/)|https?:\/\/)/;
+// 站內路徑不可以是 // 或 /\ 開頭，瀏覽器會當成其他網站
+const AD_LINK = /^(\/(?![/\\])|https?:\/\/)/;
 
 function requireAdmin(user) {
   return requireUser(user, ['admin']);

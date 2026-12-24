@@ -1,1 +1,1 @@
-export { CartProvider, useCart, CART_MAX } from './context/CartContext';
+export { CartProvider, useCart } from './context/CartContext';

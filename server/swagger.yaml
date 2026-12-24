@@ -42,6 +42,20 @@ tags:
     description: 學員好評
   - name: Themes
     description: 課程主題
+  - name: Search
+    description: 搜尋
+  - name: Learning
+    description: 課程學習
+  - name: Settings
+    description: 帳戶設定
+  - name: Notifications
+    description: 通知
+  - name: Platform
+    description: 網站內容
+  - name: Teacher
+    description: 老師中心
+  - name: Admin
+    description: 管理後台
 
 paths:
   /auth/login:
@@ -242,8 +256,6 @@ paths:
       tags: [Cart]
       summary: 取得購物車
       operationId: getCart
-      security:
-        - cookieAuth: []
       responses:
         '200':
           description: 購物車內容
@@ -255,8 +267,6 @@ paths:
       tags: [Cart]
       summary: 加入購物車
       operationId: addToCart
-      security:
-        - cookieAuth: []
       requestBody:
         required: true
         content:
@@ -278,8 +288,6 @@ paths:
       tags: [Cart]
       summary: 清空購物車
       operationId: clearCart
-      security:
-        - cookieAuth: []
       responses:
         '200':
           description: 已清空
@@ -293,8 +301,6 @@ paths:
       tags: [Cart]
       summary: 移除購物車項目
       operationId: removeFromCart
-      security:
-        - cookieAuth: []
       parameters:
         - name: courseId
           in: path
@@ -1309,6 +1315,550 @@ paths:
                   type: boolean
                 enabled:
                   type: boolean
+      responses:
+        '200':
+          description: 成功
+        'default':
+          description: 失敗
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /popularSearches:
+    get:
+      tags: [Search]
+      summary: 取得熱門搜尋
+      responses:
+        '200':
+          description: 成功
+        'default':
+          description: 失敗
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /cart/merge-guest:
+    post:
+      tags: [Cart]
+      summary: 登入後併入訪客購物車
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: 成功
+        'default':
+          description: 失敗
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /settings/profile:
+    patch:
+      tags: [Settings]
+      summary: 更新姓名、信箱與生日
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                email:
+                  type: string
+                birthday:
+                  type: string
+      responses:
+        '200':
+          description: 成功
+        'default':
+          description: 失敗
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /settings/password:
+    patch:
+      tags: [Settings]
+      summary: 變更密碼並登出其他裝置
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                currentPassword:
+                  type: string
+                newPassword:
+                  type: string
+                confirmPassword:
+                  type: string
+      responses:
+        '200':
+          description: 成功
+        'default':
+          description: 失敗
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /notifications:
+    get:
+      tags: [Notifications]
+      summary: 取得通知
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: 成功
+        'default':
+          description: 失敗
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /notifications/read-all:
+    patch:
+      tags: [Notifications]
+      summary: 全部標為已讀
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: 成功
+        'default':
+          description: 失敗
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /notifications/{id}/read:
+    patch:
+      tags: [Notifications]
+      summary: 標為已讀
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 成功
+        'default':
+          description: 失敗
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /teacher/courses:
+    get:
+      tags: [Teacher]
+      summary: 取得自己的課程
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: 成功
+        'default':
+          description: 失敗
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      tags: [Teacher]
+      summary: 建立課程草稿
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                tag:
+                  type: string
+                level:
+                  type: string
+                dept:
+                  type: string
+                courseType:
+                  type: string
+                price:
+                  type: integer
+                description:
+                  type: string
+                image:
+                  type: string
+                previewVideo:
+                  type: string
+                units:
+                  type: array
+                  items:
+                    type: object
+      responses:
+        '201':
+          description: 成功
+        'default':
+          description: 失敗
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /teacher/courses/{id}:
+    patch:
+      tags: [Teacher]
+      summary: 修改草稿或被退回的課程
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                tag:
+                  type: string
+                level:
+                  type: string
+                dept:
+                  type: string
+                courseType:
+                  type: string
+                price:
+                  type: integer
+                description:
+                  type: string
+                image:
+                  type: string
+                previewVideo:
+                  type: string
+                units:
+                  type: array
+                  items:
+                    type: object
+      responses:
+        '200':
+          description: 成功
+        'default':
+          description: 失敗
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /teacher/courses/{id}/submit:
+    post:
+      tags: [Teacher]
+      summary: 提交審核
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 成功
+        'default':
+          description: 失敗
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /teacher/courses/{id}/students:
+    get:
+      tags: [Teacher]
+      summary: 取得學生名單與進度
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 成功
+        'default':
+          description: 失敗
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/stats:
+    get:
+      tags: [Admin]
+      summary: 取得近 30 天的平台數據
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: 成功
+        'default':
+          description: 失敗
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/courses:
+    get:
+      tags: [Admin]
+      summary: 取得課程，可用 status 篩選
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: 成功
+        'default':
+          description: 失敗
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/courses/{id}/review:
+    patch:
+      tags: [Admin]
+      summary: 核准或退回課程
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                action:
+                  type: string
+                reason:
+                  type: string
+                publishAt:
+                  type: string
+                tagIds:
+                  type: array
+                  items:
+                    type: integer
+      responses:
+        '200':
+          description: 成功
+        'default':
+          description: 失敗
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/orders:
+    get:
+      tags: [Admin]
+      summary: 取得所有訂單
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: 成功
+        'default':
+          description: 失敗
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/orders/{id}:
+    patch:
+      tags: [Admin]
+      summary: 更新訂單狀態；退款或取消會移除課程
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+      responses:
+        '200':
+          description: 成功
+        'default':
+          description: 失敗
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/users:
+    get:
+      tags: [Admin]
+      summary: 取得所有會員
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: 成功
+        'default':
+          description: 失敗
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/users/{id}:
+    patch:
+      tags: [Admin]
+      summary: 修改會員的姓名或角色，不能變更自己的角色
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                role:
+                  type: string
+                name:
+                  type: string
+      responses:
+        '200':
+          description: 成功
+        'default':
+          description: 失敗
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/ads:
+    get:
+      tags: [Admin]
+      summary: 取得所有廣告
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: 成功
+        'default':
+          description: 失敗
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      tags: [Admin]
+      summary: 新增廣告
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                link:
+                  type: string
+                image:
+                  type: string
+      responses:
+        '201':
+          description: 成功
+        'default':
+          description: 失敗
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/ads/{id}:
+    patch:
+      tags: [Admin]
+      summary: 修改、啟用或停用廣告
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                link:
+                  type: string
+                image:
+                  type: string
+                active:
+                  type: boolean
+      responses:
+        '200':
+          description: 成功
+        'default':
+          description: 失敗
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags: [Admin]
+      summary: 刪除廣告
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
       responses:
         '200':
           description: 成功
