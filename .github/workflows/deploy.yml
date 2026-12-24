@@ -21,6 +21,13 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: report-static
+          path: playwright-report
       - uses: actions/upload-artifact@v4
         with:
           name: dist
@@ -34,10 +41,20 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
       - run: docker compose up -d --build --wait db api
+      - run: npm run test:e2e:server
+      # 最後才執行：會故意輸入錯誤密碼，之後 15 分鐘無法登入
       - run: npm run test:api
       - if: failure()
         run: docker compose logs
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: report-server
+          path: playwright-report
 
   # 合併到 main 後，把建置結果推到 gh-pages 分支（與 npm run deploy 相同）
   deploy:

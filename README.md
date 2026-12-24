@@ -53,7 +53,7 @@
 
 **Testing & Tooling**
 - Vitest、Testing Library
-- API smoke test（`npm run test:api`）
+- Playwright（所有頁面與主要流程）、API smoke test
 - gh-pages 部署至 GitHub Pages
 
 **Architecture**
@@ -140,6 +140,17 @@ Adminer 登入：系統選 PostgreSQL，伺服器 `db`，帳號 `triangle`，密
 - `docker compose up -d --build`：連同 API 一起在 Docker 執行，再用 `npm run dev:server` 啟動前端
 
 資料表與關聯圖見 [docs/database.md](docs/database.md)。
+
+### Tests
+
+| 指令 | 內容 | 執行前 |
+|------|------|--------|
+| `npm test` | 共用規則、表單驗證與元件 | |
+| `npm run test:e2e` | 靜態版：所有頁面與主要流程，桌機與手機 | `npm run build` |
+| `npm run test:e2e:server` | 資料庫版：同一套測試 | `npm run db:up` |
+| `npm run test:api` | API 與登入安全；會故意輸入錯誤密碼，之後 15 分鐘無法登入 | `npm run db:up`、`npm run server` |
+
+第一次執行瀏覽器測試前，先執行 `npx playwright install chromium`。每個 PR 都會自動執行全部測試，通過後才會部署。
 
 ### Course videos
 

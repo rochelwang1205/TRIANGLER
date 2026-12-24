@@ -48,5 +48,6 @@ export default defineConfig({
     globals: false,
     environment: 'jsdom',
     setupFiles: './src/test/setup.js',
+    include: ['src/**/*.test.{js,jsx}'],
   },
 });
