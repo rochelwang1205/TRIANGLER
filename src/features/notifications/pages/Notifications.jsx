@@ -9,11 +9,33 @@ import {
 import AuthLoginModal from '@/features/auth/components/AuthLoginModal';
 import { ListSkeleton } from '@/components/Skeleton';
 
+function NotificationItem({ notification, onOpen }) {
+  const { title, message, createdAt, read, link } = notification;
+  const className = `notification-item ${read ? '' : 'notification-item--unread'}`;
+  const content = (
+    <>
+      <span className="notification-item__head">
+        <strong>{title}</strong>
+        <span>{createdAt}</span>
+      </span>
+      <span className="notification-item__message">{message}</span>
+    </>
+  );
+
+  // 已讀又沒有連結的通知，點了不會有任何作用
+  if (read && !link) return <div className={className}>{content}</div>;
+  return (
+    <button type="button" className={className} onClick={() => onOpen(notification)}>
+      {content}
+    </button>
+  );
+}
+
 export default function Notifications() {
   const navigate = useNavigate();
   const { isLoggedIn } = useAuth();
   const [showLogin, setShowLogin] = useState(false);
-  const { data: notifications, isPending } = useNotifications({ enabled: isLoggedIn });
+  const { data: notifications, isPending, error } = useNotifications({ enabled: isLoggedIn });
   const markRead = useMarkNotificationRead();
   const markAllRead = useMarkAllNotificationsRead();
 
@@ -57,24 +79,12 @@ export default function Notifications() {
         </div>
 
         {isPending && <ListSkeleton />}
+        {error && <p role="alert">載入失敗：{error.message}</p>}
         {!isPending && notifications?.length === 0 && <p>目前沒有通知</p>}
 
         <div className="notification-list">
           {notifications?.map((n) => (
-            <div
-              key={n.id}
-              className={`notification-item ${n.read ? '' : 'notification-item--unread'} ${n.link ? 'notification-item--link' : ''}`}
-              onClick={() => handleOpen(n)}
-              onKeyDown={(e) => e.key === 'Enter' && handleOpen(n)}
-              role="button"
-              tabIndex={0}
-            >
-              <div className="notification-item__head">
-                <strong>{n.title}</strong>
-                <span>{n.createdAt}</span>
-              </div>
-              <p>{n.message}</p>
-            </div>
+            <NotificationItem key={n.id} notification={n} onOpen={handleOpen} />
           ))}
         </div>
       </div>

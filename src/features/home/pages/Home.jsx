@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import AdSection from '../components/AdSection';
 import HeroCarousel from '../components/HeroCarousel';
@@ -10,7 +10,7 @@ import Reveal from '@/components/Reveal';
 import AuthLoginModal from '@/features/auth/components/AuthLoginModal';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import { getDashboardPath } from '@/features/auth/constants/roles';
-import LoadingScreen from '@/components/LoadingScreen';
+import { CourseGridSkeleton } from '@/components/Skeleton';
 import { useCourses } from '@/features/courses/api/useCourses';
 import { useTestimonials } from '@/features/home/api/useTestimonials';
 import { resolveCourses } from '@/features/courses/utils/courseImages';
@@ -20,6 +20,20 @@ import recommandImg from '@/assets/optimized/illustration/img_home-recommand-lg.
 
 const HOME_COURSE_COUNT = 6;
 
+// 各區塊各自載入，一個失敗時不影響其他內容
+function QueryContent({ query, children }) {
+  if (query.isPending) return <CourseGridSkeleton count={3} />;
+  if (query.error) {
+    return (
+      <div className="text-center" role="alert">
+        <p>載入失敗：{query.error.message}</p>
+        <button type="button" className="btn-outline" onClick={() => query.refetch()}>重新載入</button>
+      </div>
+    );
+  }
+  return children(query.data);
+}
+
 export default function Home() {
   const navigate = useNavigate();
   const { isLoggedIn } = useAuth();
@@ -28,47 +42,6 @@ export default function Home() {
   const testQuery = useCourses({ dept: '檢定英文' });
   const dailyQuery = useCourses({ dept: '生活英文' });
   const testimonialsQuery = useTestimonials();
-
-  const hotCourses = useMemo(
-    () => resolveCourses(hotQuery.data ?? []),
-    [hotQuery.data]
-  );
-  const testCourses = useMemo(
-    () => resolveCourses(testQuery.data ?? []),
-    [testQuery.data]
-  );
-  const dailyCourses = useMemo(
-    () => resolveCourses(dailyQuery.data ?? []),
-    [dailyQuery.data]
-  );
-  const testimonials = testimonialsQuery.data ?? [];
-
-  const loading =
-    hotQuery.isPending ||
-    testQuery.isPending ||
-    dailyQuery.isPending ||
-    testimonialsQuery.isPending;
-  const error =
-    hotQuery.error ||
-    testQuery.error ||
-    dailyQuery.error ||
-    testimonialsQuery.error;
-
-  if (loading) {
-    return (
-      <main className="home-page">
-        <LoadingScreen />
-      </main>
-    );
-  }
-
-  if (error) {
-    return (
-      <main className="home-page">
-        <div className="container"><p>載入失敗：{error.message}</p></div>
-      </main>
-    );
-  }
 
   return (
     <main className="home-page">
@@ -114,18 +87,24 @@ export default function Home() {
       <section className="popular-section">
         <Reveal className="container">
           <h2 className="section-title">熱門課程</h2>
-          <CourseCarousel className="popular-carousel">
-            {hotCourses.map((course) => (
-              <CourseCardWide key={course.id} course={course} />
-            ))}
-          </CourseCarousel>
+          <QueryContent query={hotQuery}>
+            {(courses) => (
+              <CourseCarousel className="popular-carousel">
+                {resolveCourses(courses).map((course) => (
+                  <CourseCardWide key={course.id} course={course} />
+                ))}
+              </CourseCarousel>
+            )}
+          </QueryContent>
         </Reveal>
       </section>
 
       <section className="course-grid-section">
         <Reveal className="container">
           <h2 className="section-title">檢定英文</h2>
-          <CourseGrid courses={testCourses.slice(0, HOME_COURSE_COUNT)} />
+          <QueryContent query={testQuery}>
+            {(courses) => <CourseGrid courses={resolveCourses(courses.slice(0, HOME_COURSE_COUNT))} />}
+          </QueryContent>
           <p className="more-link"><Link to="/explore?theme=test">更多課程</Link></p>
         </Reveal>
       </section>
@@ -133,7 +112,9 @@ export default function Home() {
       <section className="course-grid-section">
         <Reveal className="container">
           <h2 className="section-title">生活英文</h2>
-          <CourseGrid courses={dailyCourses.slice(0, HOME_COURSE_COUNT)} />
+          <QueryContent query={dailyQuery}>
+            {(courses) => <CourseGrid courses={resolveCourses(courses.slice(0, HOME_COURSE_COUNT))} />}
+          </QueryContent>
           <p className="more-link"><Link to="/explore?theme=life">更多課程</Link></p>
         </Reveal>
       </section>
@@ -142,29 +123,33 @@ export default function Home() {
         <img src={reviewBg} alt="" loading="lazy" className="review-section__bg" aria-hidden="true" />
         <Reveal className="container">
           <h2 className="section-title">學員好評</h2>
-          <EmblaCarousel
-            className="review-carousel"
-            autoplayDelay={5000}
-            options={{
-              slidesToScroll: 3,
-              breakpoints: {
-                '(max-width: 576px)': { slidesToScroll: 1 },
-              },
-            }}
-          >
-            {testimonials.map((item) => (
-              <div key={item.id} className="review-card d-flex flex-column">
-                <div className="d-lg-flex justify-content-between">
-                  <h6 className="review-card__name">{item.name}</h6>
-                  <div className="review-card__stars">
-                    {'★'.repeat(item.rating)}{'☆'.repeat(5 - item.rating)}
+          <QueryContent query={testimonialsQuery}>
+            {(testimonials) => (
+              <EmblaCarousel
+                className="review-carousel"
+                autoplayDelay={5000}
+                options={{
+                  slidesToScroll: 3,
+                  breakpoints: {
+                    '(max-width: 576px)': { slidesToScroll: 1 },
+                  },
+                }}
+              >
+                {testimonials.map((item) => (
+                  <div key={item.id} className="review-card d-flex flex-column">
+                    <div className="d-lg-flex justify-content-between">
+                      <h6 className="review-card__name">{item.name}</h6>
+                      <div className="review-card__stars">
+                        {'★'.repeat(item.rating)}{'☆'.repeat(5 - item.rating)}
+                      </div>
+                    </div>
+                    {item.title && <p className="review-card__headline fw-bold">{item.title}</p>}
+                    <p>{item.text}</p>
                   </div>
-                </div>
-                {item.title && <p className="review-card__headline fw-bold">{item.title}</p>}
-                <p>{item.text}</p>
-              </div>
-            ))}
-          </EmblaCarousel>
+                ))}
+              </EmblaCarousel>
+            )}
+          </QueryContent>
         </Reveal>
       </section>
 

@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import { AppProviders } from '@/app/providers';
 import ScrollToTop from '@/components/ScrollToTop';
+import PageTitle from '@/components/PageTitle';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import ErrorBoundary from '@/components/ErrorBoundary';
@@ -48,6 +49,7 @@ function App() {
     <AppProviders>
       <div className="App">
         <ScrollToTop />
+        <PageTitle />
         <Navbar />
         <ErrorBoundary>
           <Suspense fallback={<main><LoadingScreen /></main>}>

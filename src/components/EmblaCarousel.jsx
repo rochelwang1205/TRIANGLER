@@ -1,6 +1,7 @@
 import { Children, useCallback, useEffect, useRef, useState } from 'react';
 import useEmblaCarousel from 'embla-carousel-react';
 import Autoplay from 'embla-carousel-autoplay';
+import { prefersReducedMotion } from '@/lib/motion';
 
 export default function EmblaCarousel({
   children,
@@ -11,12 +12,17 @@ export default function EmblaCarousel({
   showDots = false,
 }) {
   const autoplayPlugin = useRef(
-    Autoplay({ delay: autoplayDelay, stopOnInteraction: false })
+    Autoplay({
+      delay: autoplayDelay,
+      stopOnInteraction: false,
+      stopOnMouseEnter: true,
+      stopOnFocusIn: true,
+    })
   );
 
   const [emblaRef, emblaApi] = useEmblaCarousel(
     { loop: true, align: 'start', ...options },
-    autoplay ? [autoplayPlugin.current] : []
+    autoplay && !prefersReducedMotion() ? [autoplayPlugin.current] : []
   );
 
   const [selectedIndex, setSelectedIndex] = useState(0);

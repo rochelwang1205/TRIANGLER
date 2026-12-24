@@ -71,8 +71,9 @@ export default function SearchFilter({ filters, onChange, onSearch, hotSearches 
       <div className={`search-filter__box ${showHot || showFilter ? 'search-filter__box--expanded' : ''}`}>
         <form className="search-bar" onSubmit={handleSubmit}>
           <input
-            type="text"
+            type="search"
             name="search"
+            aria-label="搜尋課程"
             placeholder={isMobile ? '搜尋課程' : '搜尋課程、演講、說明會'}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -83,6 +84,7 @@ export default function SearchFilter({ filters, onChange, onSearch, hotSearches 
             className={`search-bar__filter ${filterOpen ? 'search-bar__filter--active' : ''}`}
             onClick={() => { setFilterOpen(!filterOpen); setFocused(false); }}
             aria-label="篩選"
+            aria-expanded={filterOpen}
           >
             <MdTune size={22} />
           </button>
@@ -113,6 +115,7 @@ export default function SearchFilter({ filters, onChange, onSearch, hotSearches 
                     key={t}
                     type="button"
                     className={`filter-tag ${filters.types?.includes(t) ? 'active' : ''}`}
+                    aria-pressed={filters.types?.includes(t) ?? false}
                     onClick={() => toggle('types', t)}
                   >
                     {t}
@@ -128,6 +131,7 @@ export default function SearchFilter({ filters, onChange, onSearch, hotSearches 
                     key={t}
                     type="button"
                     className={`filter-tag ${filters.themes?.includes(t) ? 'active' : ''}`}
+                    aria-pressed={filters.themes?.includes(t) ?? false}
                     onClick={() => toggle('themes', t)}
                   >
                     {t}
@@ -143,6 +147,7 @@ export default function SearchFilter({ filters, onChange, onSearch, hotSearches 
                     key={l}
                     type="button"
                     className={`filter-tag filter-tag--round ${filters.levels?.includes(l) ? 'active' : ''}`}
+                    aria-pressed={filters.levels?.includes(l) ?? false}
                     onClick={() => toggle('levels', l)}
                   >
                     {l}
@@ -158,6 +163,7 @@ export default function SearchFilter({ filters, onChange, onSearch, hotSearches 
                     key={p}
                     type="button"
                     className={`filter-tag ${filters.prices?.includes(p) ? 'active' : ''}`}
+                    aria-pressed={filters.prices?.includes(p) ?? false}
                     onClick={() => toggle('prices', p)}
                   >
                     {p}
