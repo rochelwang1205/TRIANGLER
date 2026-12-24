@@ -1,5 +1,5 @@
 import express from 'express';
-import cors from 'cors';
+import { rateLimit } from 'express-rate-limit';
 import { fileURLToPath } from 'url';
 import path from 'path';
 import fs from 'fs';
@@ -14,6 +14,15 @@ import {
 } from './helpers.js';
 import { setupDatabase } from './db/setup.js';
 import { withStore } from './db/store.js';
+import {
+  clearSessionCookie,
+  endOtherSessions,
+  endSession,
+  getSessionUser,
+  guestCookie,
+  setSessionCookie,
+  startSession,
+} from './session.js';
 import {
   cleanText,
   fail,
@@ -39,23 +48,18 @@ const UPLOADS_DIR = path.join(__dirname, 'uploads');
 const APP_URL = process.env.APP_URL ?? 'http://localhost:3000/TRIANGLER';
 
 const app = express();
-app.use(cors());
+app.disable('x-powered-by');
 // 課程封面以 data URL 隨課程資料送出，需要比預設 100 KB 更大的上限
 app.use(express.json({ limit: '2mb' }));
 
 const swaggerDocument = yaml.parse(fs.readFileSync(path.join(__dirname, 'swagger.yaml'), 'utf8'));
 app.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 
-function getUser(store, req) {
-  const match = req.headers.authorization?.match(/^Bearer mock-jwt-token-(\d+)$/);
-  return (match && store.list('users').find((item) => item.id === Number(match[1]))) || null;
-}
-
 // action 收到 (store, user, req)，回傳值就是 JSON 回應
 function handle(action, successStatus = 200) {
   return async (req, res, next) => {
     try {
-      const result = await withStore((store) => action(store, getUser(store, req), req), {
+      const result = await withStore((store) => action(store, getSessionUser(store, req), req), {
         readOnly: req.method === 'GET',
       });
       res.status(successStatus).json(result);
@@ -64,6 +68,32 @@ function handle(action, successStatus = 200) {
     }
   };
 }
+
+// 登入成功：建立 session 並寫入 cookie，回應只包含會員資料
+function handleLogin(action, successStatus = 200) {
+  return async (req, res, next) => {
+    try {
+      const { user, token } = await withStore((store) => {
+        const result = action(store, req);
+        return { ...result, token: startSession(store, result.user.id) };
+      });
+      setSessionCookie(res, token);
+      res.status(successStatus).json({ user });
+    } catch (error) {
+      next(error);
+    }
+  };
+}
+
+// 同一來源 15 分鐘內失敗 10 次就暫停，避免猜密碼
+const limitFailures = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  skipSuccessfulRequests: true,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: '嘗試次數過多，請 15 分鐘後再試' },
+});
 
 function addItem(store, name, values) {
   const items = store.list(name);
@@ -93,15 +123,28 @@ app.get('/api', (req, res) => {
 });
 
 // --- 登入註冊 ---
-app.post('/api/auth/login', handle((store, user, req) => auth.login(store, req.body)));
+app.post('/api/auth/login', limitFailures, handleLogin((store, req) =>
+  auth.login(store, req.body)));
 
-app.post('/api/auth/register', handle((store, user, req) => auth.register(store, req.body), 201));
+app.post('/api/auth/register', handleLogin((store, req) => auth.register(store, req.body), 201));
 
-app.post('/api/auth/social', handle((store, user, req) =>
+app.post('/api/auth/social', handleLogin((store, req) =>
   auth.socialLogin(store, req.body.provider)));
 
+app.get('/api/auth/session', handle((store, user) => ({
+  user: user && auth.toPublicUser(user),
+})));
+
+app.post('/api/auth/logout', (req, res, next) => {
+  clearSessionCookie(res);
+  handle((store) => {
+    endSession(store, req);
+    return { message: '已登出' };
+  })(req, res, next);
+});
+
 // 沒有串接寄信服務：信件存在 emails 資料表
-app.post('/api/auth/forgot-password', handle((store, user, req) => {
+app.post('/api/auth/forgot-password', limitFailures, handle((store, user, req) => {
   const { token, email, maskedEmail, minutes } = auth.requestPasswordReset(store, req.body.account);
   addItem(store, 'emails', {
     to: email,
@@ -111,8 +154,12 @@ app.post('/api/auth/forgot-password', handle((store, user, req) => {
   return { email: maskedEmail, minutes };
 }));
 
-app.post('/api/auth/reset-password', handle((store, user, req) =>
-  auth.resetPassword(store, req.body)));
+app.post('/api/auth/reset-password', limitFailures, handle((store, user, req) => {
+  const { userId } = auth.resetPassword(store, req.body);
+  // 重設密碼後，所有裝置都要重新登入
+  store.save('sessions', store.list('sessions').filter((item) => item.userId !== userId));
+  return { message: '密碼重設成功' };
+}));
 
 // --- 網站內容 ---
 app.get('/api/faqCategories', handle((store) => store.list('faqCategories')));
@@ -165,56 +212,66 @@ app.post('/api/recommend', handle((store, user, req) => {
   return { courses: recommendCourses(store.list('courses'), answers) };
 }));
 
-// --- 購物車：未登入的訪客共用 userId 為 null 的購物車 ---
-function getCart(store, userId) {
+// --- 購物車 ---
+app.use('/api/cart', guestCookie);
+
+const memberCart = (user) => ({ userId: user.id, guestId: null });
+const guestCart = (req) => ({ userId: null, guestId: req.guestId });
+const currentCart = (user, req) => (user ? memberCart(user) : guestCart(req));
+const isIn = ({ userId, guestId }) => (item) => item.userId === userId && item.guestId === guestId;
+
+function getCart(store, cart) {
   return store
     .list('cartItems')
-    .filter((item) => item.userId === userId)
+    .filter(isIn(cart))
     .map(({ courseId, title, price }) => ({ id: courseId, title, price }));
 }
 
-function setCart(store, userId, items) {
+function setCart(store, cart, items) {
   const all = store.list('cartItems');
-  const kept = all.filter((item) => items.some(({ id }) => id === item.courseId));
-  const mine = items.map(
-    ({ id: courseId, title, price }) =>
-      kept.find((item) => item.userId === userId && item.courseId === courseId) ??
-      { userId, courseId, title, price }
-  );
-  store.save('cartItems', [...all.filter((item) => item.userId !== userId), ...mine]);
+  const saved = all.filter(isIn(cart));
+  store.save('cartItems', [
+    ...all.filter((item) => !saved.includes(item)),
+    ...items.map(
+      ({ id: courseId, title, price }) =>
+        saved.find((item) => item.courseId === courseId) ?? { ...cart, courseId, title, price }
+    ),
+  ]);
   return { items };
 }
 
-app.get('/api/cart', handle((store, user) => ({ items: getCart(store, user?.id ?? null) })));
+app.get('/api/cart', handle((store, user, req) => ({
+  items: getCart(store, currentCart(user, req)),
+})));
 
 app.post('/api/cart', handle((store, user, req) => {
   if (!req.body.courseId) throw fail(400, '請提供課程 ID');
-  const course = findCourse(store, req.body.courseId);
+  const { id, title, price, ...course } = findCourse(store, req.body.courseId);
   if (!isLive(course)) throw fail(404, '找不到課程');
 
-  const items = getCart(store, user?.id ?? null);
-  if (items.some((item) => item.id === course.id)) throw fail(409, '此課程已在購物車中');
+  const cart = currentCart(user, req);
+  const items = getCart(store, cart);
+  if (items.some((item) => item.id === id)) throw fail(409, '此課程已在購物車中');
   if (items.length >= CART_MAX) throw fail(400, '購物車已達上限');
-  return setCart(store, user?.id ?? null, [
-    ...items,
-    { id: course.id, title: course.title, price: course.price },
-  ]);
+  return setCart(store, cart, [...items, { id, title, price }]);
 }));
 
 app.delete('/api/cart/:courseId', handle((store, user, req) => {
-  const userId = user?.id ?? null;
-  const items = getCart(store, userId).filter((item) => item.id !== Number(req.params.courseId));
-  return setCart(store, userId, items);
+  const cart = currentCart(user, req);
+  const items = getCart(store, cart).filter((item) => item.id !== Number(req.params.courseId));
+  return setCart(store, cart, items);
 }));
 
-app.delete('/api/cart', handle((store, user) => setCart(store, user?.id ?? null, [])));
+app.delete('/api/cart', handle((store, user, req) => setCart(store, currentCart(user, req), [])));
 
-app.post('/api/cart/merge-guest', handle((store, user) => {
+app.post('/api/cart/merge-guest', handle((store, user, req) => {
   requireUser(user);
-  const items = getCart(store, user.id);
-  const added = getCart(store, null).filter((guest) => !items.some(({ id }) => id === guest.id));
-  setCart(store, null, []);
-  return setCart(store, user.id, [...items, ...added].slice(0, CART_MAX));
+  const items = getCart(store, memberCart(user));
+  const added = getCart(store, guestCart(req)).filter(
+    (guest) => !items.some(({ id }) => id === guest.id)
+  );
+  setCart(store, guestCart(req), []);
+  return setCart(store, memberCart(user), [...items, ...added].slice(0, CART_MAX));
 }));
 
 // --- 會員 ---
@@ -233,8 +290,11 @@ app.patch('/api/settings/profile', handle((store, user, req) => {
   return buildProfile(store, user.id);
 }));
 
-app.patch('/api/settings/password', handle((store, user, req) =>
-  auth.changePassword(store, user, req.body)));
+app.patch('/api/settings/password', handle((store, user, req) => {
+  const result = auth.changePassword(store, user, req.body);
+  endOtherSessions(store, req, user.id);
+  return result;
+}));
 
 app.post('/api/likeGoods', handle((store, user, req) => {
   requireUser(user);
@@ -262,7 +322,7 @@ app.delete('/api/likeGoods/:courseId', handle((store, user, req) => {
 // --- 購買 ---
 app.post('/api/purchase', handle((store, user, req) => {
   requireUser(user);
-  const items = getCart(store, user.id);
+  const items = getCart(store, memberCart(user));
   if (!items.length) throw fail(400, '購物車是空的');
 
   const paymentMethod = platform.findPaymentMethod(store, req.body.paymentMethodId).name;
@@ -290,7 +350,7 @@ app.post('/api/purchase', handle((store, user, req) => {
       lastStudy: timestamp(),
     }));
   store.saveProfile({ ...profile, myCourses: [...profile.myCourses, ...added] });
-  setCart(store, user.id, []);
+  setCart(store, memberCart(user), []);
   return { orders };
 }, 201));
 
@@ -406,7 +466,7 @@ const VIDEO_EXTENSIONS = { 'video/mp4': 'mp4', 'video/webm': 'webm' };
 
 async function requireTeacher(req, res, next) {
   try {
-    await withStore((store) => requireUser(getUser(store, req), ['teacher']), { readOnly: true });
+    await withStore((store) => requireUser(getSessionUser(store, req), ['teacher']), { readOnly: true });
     next();
   } catch (error) {
     next(error);
@@ -538,7 +598,7 @@ app.use((error, req, res, _next) => {
 try {
   if (await setupDatabase()) console.log('資料庫已建立，並寫入示範資料');
 } catch (error) {
-  console.error(`無法連線到資料庫，請先執行 npm run db:up\n${error.message || error.code}`);
+  console.error(`資料庫無法使用。如果還沒啟動，請執行 npm run db:up\n${error.message || error.code}`);
   process.exit(1);
 }
 

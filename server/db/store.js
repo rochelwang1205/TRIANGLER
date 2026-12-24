@@ -3,7 +3,7 @@
 import { createDefaultProfile } from '../../src/lib/api/services/auth.js';
 import { buildDefaultCourseDetail } from '../helpers.js';
 import { collections } from './collections.js';
-import { hashPassword, verifyPassword } from './password.js';
+import { hashPassword, hashToken, verifyPassword } from './password.js';
 import { transaction } from './pool.js';
 
 // id 取目前最大值加一，因此同一時間只讓一個寫入請求執行
@@ -48,6 +48,7 @@ function createStore(loaded) {
       buildDefaultCourseDetail(course),
     hashPassword,
     verifyPassword,
+    hashToken,
   };
 }
 

@@ -10,8 +10,7 @@ export function useUpdateProfile() {
   return useMutation({
     mutationFn: (data) => api.updateProfile(data),
     onSuccess: (profile) => {
-      const token = localStorage.getItem('token');
-      login(profile.user, token);
+      login(profile.user);
       queryClient.invalidateQueries({ queryKey: queryKeys.profile });
     },
   });

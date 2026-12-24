@@ -19,8 +19,8 @@ export default function AuthLoginModal({ show, onClose, onSuccess, initialModal 
     onClose();
   };
 
-  const handleSuccess = ({ user, token }) => {
-    login(user, token);
+  const handleSuccess = ({ user }) => {
+    login(user);
     resetModal();
     onSuccess?.(user);
   };

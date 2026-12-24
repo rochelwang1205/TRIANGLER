@@ -48,7 +48,7 @@ paths:
     post:
       tags: [Auth]
       summary: 會員登入
-      description: 使用帳號與密碼登入，成功後回傳 JWT Token（Mock）。
+      description: 使用帳號與密碼登入，成功後以 HttpOnly cookie 記錄登入狀態，7 天有效。
       operationId: login
       requestBody:
         required: true
@@ -243,7 +243,7 @@ paths:
       summary: 取得購物車
       operationId: getCart
       security:
-        - bearerAuth: []
+        - cookieAuth: []
       responses:
         '200':
           description: 購物車內容
@@ -256,7 +256,7 @@ paths:
       summary: 加入購物車
       operationId: addToCart
       security:
-        - bearerAuth: []
+        - cookieAuth: []
       requestBody:
         required: true
         content:
@@ -279,7 +279,7 @@ paths:
       summary: 清空購物車
       operationId: clearCart
       security:
-        - bearerAuth: []
+        - cookieAuth: []
       responses:
         '200':
           description: 已清空
@@ -294,7 +294,7 @@ paths:
       summary: 移除購物車項目
       operationId: removeFromCart
       security:
-        - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - name: courseId
           in: path
@@ -315,7 +315,7 @@ paths:
       summary: 取得會員資料
       operationId: getProfile
       security:
-        - bearerAuth: []
+        - cookieAuth: []
       responses:
         '200':
           description: 會員資料
@@ -336,7 +336,7 @@ paths:
       summary: 收藏課程
       operationId: addLikeGoods
       security:
-        - bearerAuth: []
+        - cookieAuth: []
       requestBody:
         required: true
         content:
@@ -361,7 +361,7 @@ paths:
       summary: 取消收藏
       operationId: removeLikeGoods
       security:
-        - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - name: courseId
           in: path
@@ -383,7 +383,7 @@ paths:
       description: 將購物車課程轉為訂單，並加入我的課程。
       operationId: purchase
       security:
-        - bearerAuth: []
+        - cookieAuth: []
       responses:
         '201':
           description: 結帳成功
@@ -398,7 +398,7 @@ paths:
       summary: 取得訂單紀錄
       operationId: getPurchaseHistory
       security:
-        - bearerAuth: []
+        - cookieAuth: []
       responses:
         '200':
           description: 訂單列表
@@ -415,7 +415,7 @@ paths:
       summary: 取得單筆訂單
       operationId: getPurchaseOne
       security:
-        - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - name: id
           in: path
@@ -434,7 +434,7 @@ paths:
       summary: 更新訂單狀態
       operationId: updatePurchaseStatus
       security:
-        - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - name: id
           in: path
@@ -545,7 +545,7 @@ paths:
       tags: [Learning]
       summary: 取得課程學習內容與進度
       security:
-        - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - name: courseId
           in: path
@@ -566,7 +566,7 @@ paths:
       tags: [Learning]
       summary: 記錄學習進度
       security:
-        - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - name: courseId
           in: path
@@ -598,7 +598,7 @@ paths:
       tags: [Learning]
       summary: 送出或更新課程評價
       security:
-        - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - name: courseId
           in: path
@@ -632,7 +632,7 @@ paths:
       tags: [Learning]
       summary: 取得討論區留言
       security:
-        - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - name: courseId
           in: path
@@ -652,7 +652,7 @@ paths:
       tags: [Learning]
       summary: 在討論區發問
       security:
-        - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - name: courseId
           in: path
@@ -687,7 +687,7 @@ paths:
       tags: [Learning]
       summary: 回覆留言
       security:
-        - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - name: courseId
           in: path
@@ -722,7 +722,7 @@ paths:
       tags: [Teacher]
       summary: 取得課程評價與平均分數
       security:
-        - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - name: id
           in: path
@@ -743,7 +743,7 @@ paths:
       tags: [Teacher]
       summary: 上傳影片（request body 為 MP4 或 WebM 檔案，最大 200 MB）
       security:
-        - bearerAuth: []
+        - cookieAuth: []
       responses:
         '201':
           description: 成功
@@ -798,7 +798,7 @@ paths:
       tags: [Admin]
       summary: 新增標籤
       security:
-        - bearerAuth: []
+        - cookieAuth: []
       requestBody:
         required: true
         content:
@@ -826,7 +826,7 @@ paths:
       tags: [Admin]
       summary: 更新標籤
       security:
-        - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - name: id
           in: path
@@ -859,7 +859,7 @@ paths:
       tags: [Admin]
       summary: 刪除標籤
       security:
-        - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - name: id
           in: path
@@ -880,7 +880,7 @@ paths:
       tags: [Admin]
       summary: 取得平台通知
       security:
-        - bearerAuth: []
+        - cookieAuth: []
       responses:
         '200':
           description: 成功
@@ -894,7 +894,7 @@ paths:
       tags: [Admin]
       summary: 儲存平台通知草稿
       security:
-        - bearerAuth: []
+        - cookieAuth: []
       requestBody:
         required: true
         content:
@@ -922,7 +922,7 @@ paths:
       tags: [Admin]
       summary: 更新草稿
       security:
-        - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - name: id
           in: path
@@ -955,7 +955,7 @@ paths:
       tags: [Admin]
       summary: 刪除草稿
       security:
-        - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - name: id
           in: path
@@ -976,7 +976,7 @@ paths:
       tags: [Admin]
       summary: 發布通知給所有用戶
       security:
-        - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - name: id
           in: path
@@ -997,7 +997,7 @@ paths:
       tags: [Admin]
       summary: 取得所有付款方式
       security:
-        - bearerAuth: []
+        - cookieAuth: []
       responses:
         '200':
           description: 成功
@@ -1012,7 +1012,7 @@ paths:
       tags: [Admin]
       summary: 啟用、停用或修改說明
       security:
-        - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - name: id
           in: path
@@ -1044,7 +1044,7 @@ paths:
       tags: [Admin]
       summary: 修改上架時間與標籤
       security:
-        - bearerAuth: []
+        - cookieAuth: []
       parameters:
         - name: id
           in: path
@@ -1109,6 +1109,33 @@ paths:
               properties:
                 account:
                   type: string
+      responses:
+        '200':
+          description: 成功
+        'default':
+          description: 失敗
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /auth/session:
+    get:
+      tags: [Auth]
+      summary: 取得目前登入的會員，未登入時 user 為 null
+      responses:
+        '200':
+          description: 成功
+        'default':
+          description: 失敗
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: 登出
       responses:
         '200':
           description: 成功
@@ -1202,10 +1229,10 @@ paths:
 
 components:
   securitySchemes:
-    bearerAuth:
-      type: http
-      scheme: bearer
-      bearerFormat: JWT
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: triangle_session
 
   schemas:
     LoginRequest:
@@ -1252,9 +1279,6 @@ components:
     AuthResponse:
       type: object
       properties:
-        token:
-          type: string
-          example: mock-jwt-token-abc123
         user:
           $ref: '#/components/schemas/User'
 

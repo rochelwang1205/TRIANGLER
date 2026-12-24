@@ -1,11 +1,25 @@
 const BASE = process.env.API_BASE || 'http://localhost:3001/api';
 
-async function request(path, options = {}) {
-  const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
-  const res = await fetch(`${BASE}${path}`, { ...options, headers });
-  const data = await res.json().catch(() => ({}));
-  return { ok: res.ok, status: res.status, data };
+// 模擬瀏覽器：保存伺服器寫入的 cookie，之後的請求自動帶上
+function createClient() {
+  const cookies = new Map();
+  return async function request(path, options = {}) {
+    const headers = {
+      'Content-Type': 'application/json',
+      Cookie: [...cookies].map(([name, value]) => `${name}=${value}`).join('; '),
+      ...options.headers,
+    };
+    const res = await fetch(`${BASE}${path}`, { ...options, headers });
+    res.headers.getSetCookie().forEach((cookie) => {
+      const [name, value] = cookie.split(';')[0].split('=');
+      cookies.set(name, value);
+    });
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok, status: res.status, data };
+  };
 }
+
+const request = createClient();
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
@@ -13,7 +27,6 @@ function assert(condition, message) {
 
 async function run() {
   const results = [];
-  let token = null;
 
   const step = async (name, fn) => {
     try {
@@ -41,57 +54,50 @@ async function run() {
       method: 'POST',
       body: JSON.stringify({ account: 'demo_user', password: 'TriangleDemo2026' }),
     });
-    assert(ok && data.token, 'login failed');
-    token = data.token;
+    assert(ok && data.user.account === 'demo_user' && !data.token, 'login failed');
   });
 
-  const auth = { Authorization: `Bearer ${token}` };
-
   await step('GET /profile for demo user', async () => {
-    const { ok, data } = await request('/profile', { headers: auth });
+    const { ok, data } = await request('/profile');
     assert(ok && data.user && Array.isArray(data.orders), 'profile invalid');
   });
 
   await step('POST /likeGoods add favorite', async () => {
     const { ok, data } = await request('/likeGoods', {
       method: 'POST',
-      headers: auth,
       body: JSON.stringify({ courseId: 3 }),
     });
     assert(ok && data.savedCourses.some((item) => item.courseId === 3), 'favorite not added');
   });
 
   await step('DELETE /likeGoods remove favorite', async () => {
-    const { ok, data } = await request('/likeGoods/3', { method: 'DELETE', headers: auth });
+    const { ok, data } = await request('/likeGoods/3', { method: 'DELETE' });
     assert(ok && !data.savedCourses.some((item) => item.courseId === 3), 'favorite not removed');
   });
 
   await step('Cart add and purchase flow', async () => {
-    await request('/cart', { method: 'DELETE', headers: auth });
+    await request('/cart', { method: 'DELETE' });
     const add = await request('/cart', {
       method: 'POST',
-      headers: auth,
       body: JSON.stringify({ courseId: 12 }),
     });
     assert(add.ok, 'add to cart failed');
 
     const purchase = await request('/purchase', {
       method: 'POST',
-      headers: auth,
       body: JSON.stringify({ paymentMethodId: 1 }),
     });
     assert(purchase.ok && purchase.data.orders.length === 1, 'purchase failed');
 
-    const history = await request('/purchaseHistory', { headers: auth });
+    const history = await request('/purchaseHistory');
     assert(history.ok && history.data.some((order) => order.courseId === 12), 'order not in history');
 
     const orderId = purchase.data.orders[0].id;
-    const one = await request(`/purchaseHistory/${orderId}`, { headers: auth });
+    const one = await request(`/purchaseHistory/${orderId}`);
     assert(one.ok && one.data.id === orderId, 'get one order failed');
 
     const updated = await request(`/purchaseHistory/${orderId}`, {
       method: 'PATCH',
-      headers: auth,
       body: JSON.stringify({ status: 'refunded' }),
     });
     assert(updated.ok && updated.data.status === 'refunded', 'update status failed');
@@ -99,7 +105,8 @@ async function run() {
 
   await step('POST /auth/register creates profile', async () => {
     const account = `test_${Date.now()}`;
-    const reg = await request('/auth/register', {
+    const newUser = createClient();
+    const reg = await newUser('/auth/register', {
       method: 'POST',
       body: JSON.stringify({
         account,
@@ -108,12 +115,56 @@ async function run() {
         birthday: '2000-01-31',
       }),
     });
-    assert(reg.ok && reg.data.token, 'register failed');
+    assert(reg.ok && reg.data.user.account === account, 'register failed');
 
-    const profile = await request('/profile', {
-      headers: { Authorization: `Bearer ${reg.data.token}` },
-    });
+    const profile = await newUser('/profile');
     assert(profile.ok && profile.data.user.account === account, 'new user profile missing');
+  });
+
+  await step('Session cookie is required and ends on logout', async () => {
+    const user = createClient();
+    const forged = await user('/profile', {
+      headers: { Authorization: 'Bearer mock-jwt-token-1', Cookie: 'triangle_session=1' },
+    });
+    assert(forged.status === 401, 'forged session accepted');
+
+    await user('/auth/social', { method: 'POST', body: JSON.stringify({ provider: 'google' }) });
+    assert((await user('/auth/session')).data.user?.account === 'google-demo', 'no session');
+    await user('/auth/logout', { method: 'POST' });
+    assert((await user('/auth/session')).data.user === null, 'session still active');
+  });
+
+  await step('Changing password signs out other devices', async () => {
+    const account = `pw_${Date.now()}`;
+    const password = 'TriangleDemo2026';
+    const [laptop, phone] = [createClient(), createClient()];
+    const post = (body) => ({ method: 'POST', body: JSON.stringify(body) });
+    await laptop(
+      '/auth/register',
+      post({ account, password, confirmPassword: password, birthday: '2000-01-31' })
+    );
+    await phone('/auth/login', post({ account, password }));
+    const changed = await laptop('/settings/password', {
+      ...post({ currentPassword: password, newPassword: 'NewPass2026', confirmPassword: 'NewPass2026' }),
+      method: 'PATCH',
+    });
+    assert(changed.ok, 'change password failed');
+    assert((await laptop('/profile')).ok, 'current device signed out');
+    assert((await phone('/profile')).status === 401, 'other device still signed in');
+  });
+
+  await step('Guest carts are separate', async () => {
+    const [guest, other] = [createClient(), createClient()];
+    await guest('/cart', { method: 'POST', body: JSON.stringify({ courseId: 1 }) });
+    assert((await guest('/cart')).data.items.length === 1, 'guest cart not saved');
+    assert((await other('/cart')).data.items.length === 0, 'guest cart is shared');
+  });
+
+  await step('Repeated wrong passwords are blocked', async () => {
+    const wrong = { method: 'POST', body: JSON.stringify({ account: 'nobody', password: 'wrong' }) };
+    let last;
+    for (let i = 0; i < 11; i += 1) last = await createClient()('/auth/login', wrong);
+    assert(last.status === 429, `expected 429, got ${last.status}`);
   });
 
   const failed = results.filter((item) => !item.pass);

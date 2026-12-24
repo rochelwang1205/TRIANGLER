@@ -50,6 +50,13 @@ function table(name, columns, { primaryKey = 'id', autoId = true, orderBy = prim
   };
 }
 
+const tokenTable = (name) =>
+  table(
+    name,
+    { tokenHash: 'token_hash', userId: 'user_id', expiresAt: ['expires_at', EPOCH] },
+    { primaryKey: 'tokenHash', autoId: false }
+  );
+
 function groupBy(rows, column) {
   const groups = new Map();
   rows.forEach((row) => groups.set(row[column], [...(groups.get(row[column]) ?? []), row]));
@@ -392,32 +399,34 @@ const discussions = {
   },
 };
 
-// --- 購物車：user_id 空白是訪客，名稱與價格一律用課程目前的資料 ---
+// --- 購物車：屬於會員或訪客，名稱與價格一律用課程目前的資料 ---
 const cartItems = {
-  key: (item) => `${item.userId}:${item.courseId}`,
+  key: (item) => `${item.userId}:${item.guestId}:${item.courseId}`,
   async load(client) {
     const rows = await selectAll(
       client,
-      `SELECT i.user_id, i.course_id, c.title, c.price
+      `SELECT i.user_id, i.guest_id, i.course_id, c.title, c.price
        FROM cart_items i JOIN courses c ON c.id = i.course_id ORDER BY i.id`
     );
     return rows.map((row) => ({
       userId: row.user_id,
+      guestId: row.guest_id,
       courseId: row.course_id,
       title: row.title,
       price: row.price,
     }));
   },
-  async insert(client, { userId, courseId }) {
-    await client.query('INSERT INTO cart_items (user_id, course_id) VALUES ($1, $2)', [
-      userId,
-      courseId,
-    ]);
-  },
-  async remove(client, { userId, courseId }) {
+  async insert(client, { userId, guestId, courseId }) {
     await client.query(
-      'DELETE FROM cart_items WHERE user_id IS NOT DISTINCT FROM $1 AND course_id = $2',
-      [userId, courseId]
+      'INSERT INTO cart_items (user_id, guest_id, course_id) VALUES ($1, $2, $3)',
+      [userId, guestId, courseId]
+    );
+  },
+  async remove(client, { userId, guestId, courseId }) {
+    await client.query(
+      `DELETE FROM cart_items WHERE course_id = $3
+       AND user_id IS NOT DISTINCT FROM $1 AND guest_id IS NOT DISTINCT FROM $2`,
+      [userId, guestId, courseId]
     );
   },
 };
@@ -499,11 +508,8 @@ export const collections = {
     active: 'active',
     sortOrder: 'sort_order',
   }),
-  passwordResets: table(
-    'password_resets',
-    { token: 'token', userId: 'user_id', expiresAt: ['expires_at', EPOCH] },
-    { primaryKey: 'token', autoId: false }
-  ),
+  sessions: tokenTable('sessions'),
+  passwordResets: tokenTable('password_resets'),
   inquiries: table('inquiries', { id: 'id', name: 'name', email: 'email', message: 'message' }),
   emails: table('emails', { id: 'id', to: 'recipient', subject: 'subject', body: 'body' }),
   platformStats: readOnly('SELECT total_visits AS "totalVisits" FROM platform_stats'),
