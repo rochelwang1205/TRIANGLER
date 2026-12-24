@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+# 同一分支有新的提交時取消舊的執行，避免舊版本較晚完成而蓋掉新版本
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -64,8 +69,6 @@ jobs:
     permissions:
       contents: write
       pages: write
-    concurrency:
-      group: deploy-pages
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
