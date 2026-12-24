@@ -8,9 +8,12 @@ export function hashPassword(password) {
   return `scrypt$${salt.toString('hex')}$${key.toString('hex')}`;
 }
 
+// 帳號不存在時用來比對，花費的時間與一般登入相同
+const UNUSED_HASH = hashPassword(randomBytes(16).toString('hex'));
+
 export function verifyPassword(password, hash) {
   if (typeof password !== 'string') return false;
-  const [, salt, key] = hash.split('$');
+  const [, salt, key] = (hash ?? UNUSED_HASH).split('$');
   const actual = scryptSync(password, Buffer.from(salt, 'hex'), KEY_LENGTH);
   return timingSafeEqual(actual, Buffer.from(key, 'hex'));
 }

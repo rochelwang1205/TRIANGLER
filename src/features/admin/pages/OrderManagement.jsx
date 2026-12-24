@@ -10,6 +10,8 @@ export default function OrderManagement() {
   const updateOrder = useUpdateAdminOrder();
 
   const handleStatusChange = async (id, status) => {
+    const question = '改成這個狀態後，學生會失去課程與學習進度，確定嗎？';
+    if (status !== 'completed' && !window.confirm(question)) return;
     try {
       await updateOrder.mutateAsync({ id, status });
     } catch (err) {
@@ -53,6 +55,7 @@ export default function OrderManagement() {
                 <strong>${order.total.toLocaleString()}</strong>
                 <span>{order.date}</span>
                 <select
+                  aria-label={`訂單 ${order.id} 的狀態`}
                   value={order.status}
                   onChange={(e) => handleStatusChange(order.id, e.target.value)}
                   disabled={updateOrder.isPending}

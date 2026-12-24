@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createMemoryStore } from '@/test/memoryStore';
+import { addCartItem, mergeCartItems } from './cart';
 import { createCoupon, findUsableCoupon, getCoupons, getDiscount, updateCoupon } from './coupons';
 import {
   createOrder,
@@ -114,6 +115,19 @@ describe('orders', () => {
     expect(() => updateOrderStatus(store, admin, id, { status: 'x' })).toThrow('訂單狀態不正確');
   });
 
+  it('removes the course after a refund, unless another order paid for it', () => {
+    const { id } = buy(student, [7, 8]);
+    expect(() => buy(student, [7])).toThrow('你已經擁有「寫作班」');
+    refundMyOrder(store, student, id, { status: 'refunded' });
+    expect(store.getProfile(1).myCourses).toEqual([]);
+    expect(() => refundMyOrder(store, student, id, { status: 'refunded' })).toThrow('已付款的訂單');
+
+    buy(student, [7]);
+    updateOrderStatus(store, admin, id, { status: 'completed' });
+    updateOrderStatus(store, admin, id, { status: 'cancelled' });
+    expect(store.getProfile(1).myCourses.map((item) => item.courseId)).toEqual([7]);
+  });
+
   it('counts sales after discounts and lists the students of a course', () => {
     buy(student, [7, 8], 'SAVE500');
     const { id } = buy(other, [8]);
@@ -127,5 +141,18 @@ describe('orders', () => {
     refundMyOrder(store, other, id, { status: 'refunded' });
     expect(getCourseStudents(store, teacher, 8)).toHaveLength(1);
     expect(getSalesStats(store, admin).totalSales).toBe(3495);
+  });
+});
+
+describe('cart', () => {
+  it('rejects duplicates, owned, and unavailable courses', () => {
+    const items = addCartItem(store, student, [], '7');
+    expect(items).toEqual([{ id: 7, title: '寫作班', price: 1995 }]);
+    expect(() => addCartItem(store, student, items, 7)).toThrow('已在購物車中');
+    expect(() => addCartItem(store, null, [], 9)).toThrow('找不到課程');
+    buy(student, [8]);
+    expect(() => addCartItem(store, student, items, 8)).toThrow('你已經擁有');
+    expect(addCartItem(store, null, items, 8)).toHaveLength(2);
+    expect(mergeCartItems(store, student, items, [{ id: 7 }, { id: 8 }])).toEqual(items);
   });
 });

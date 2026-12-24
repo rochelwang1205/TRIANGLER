@@ -1,9 +1,8 @@
 import { createContext, useContext, useMemo, useState, useCallback, useEffect } from 'react';
 import { api } from '@/lib/api/api';
+import { CART_MAX } from '@/lib/api/services/cart';
 import { getDiscount } from '@/lib/api/services/coupons';
 import { useAuth } from '@/features/auth/context/AuthContext';
-
-export const CART_MAX = 3;
 
 const CartContext = createContext(null);
 

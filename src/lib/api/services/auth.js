@@ -4,6 +4,8 @@ import { getAchievements } from './study.js';
 
 const RESET_MINUTES = 30;
 const MIN_PASSWORD = 6;
+const MAX_PASSWORD = 128;
+const ROLES = ['student', 'teacher', 'admin'];
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const SOCIAL_PROVIDERS = { google: 'Google', facebook: 'Facebook', apple: 'Apple' };
@@ -50,6 +52,7 @@ function checkNewPassword(password, confirmPassword) {
     throw fail(400, '請填寫完整資訊');
   }
   if (password.length < MIN_PASSWORD) throw fail(400, `密碼至少 ${MIN_PASSWORD} 個字元`);
+  if (password.length > MAX_PASSWORD) throw fail(400, `密碼最多 ${MAX_PASSWORD} 個字元`);
   if (password !== confirmPassword) throw fail(400, '兩次密碼不一致');
 }
 
@@ -74,7 +77,8 @@ function updateUser(store, id, changes) {
 export function login(store, { account, password } = {}) {
   if (!account || !password) throw fail(400, '請提供帳號與密碼');
   const user = store.list('users').find((item) => item.account === account);
-  if (!user?.password || !store.verifyPassword(password, user.password)) {
+  // 帳號不存在時也執行一次比對，避免用回應時間判斷帳號是否存在
+  if (!store.verifyPassword(password, user?.password)) {
     throw fail(401, '帳號或密碼錯誤');
   }
   return { user: toPublicUser(user) };
@@ -110,17 +114,12 @@ export function createToken() {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-function maskEmail(email) {
-  const [name, domain] = email.split('@');
-  return `${name.slice(0, 2)}***@${domain}`;
-}
-
-// 回傳的 token 只能放進信件，不可以回應給提出申請的人
+// 回傳的 token 只能放進信件，不可以回應給提出申請的人。
+// 帳號不存在或沒有密碼時不寄信，token 為 null；畫面一律顯示相同訊息，避免被用來查詢帳號
 export function requestPasswordReset(store, account, now = Date.now()) {
   const name = cleanText(account, '帳號', 20);
   const user = store.list('users').find((item) => item.account === name);
-  if (!user) throw fail(404, '找不到使用者');
-  if (!user.password) throw fail(400, '這個帳號使用快速登入，沒有密碼可以重設');
+  if (!user?.password) return { token: null, minutes: RESET_MINUTES };
 
   const token = createToken();
   const { email } = store.getProfile(user.id);
@@ -136,7 +135,7 @@ export function requestPasswordReset(store, account, now = Date.now()) {
       expiresAt: now + RESET_MINUTES * 60 * 1000,
     },
   ]);
-  return { token, email, maskedEmail: maskEmail(email), minutes: RESET_MINUTES };
+  return { token, email, minutes: RESET_MINUTES };
 }
 
 export function resetPassword(store, { token, password, confirmPassword } = {}, now = Date.now()) {
@@ -175,4 +174,28 @@ export function updateProfile(store, user, { name, email, birthday } = {}) {
   }
   if (name !== undefined) updateUser(store, user.id, { name: cleanText(name, '姓名', 50) });
   store.saveProfile({ ...store.getProfile(user.id), ...changes });
+}
+
+// --- 管理員 ---
+const withoutPassword = ({ password: _password, ...user }) => user;
+
+export function getAllUsers(store, user) {
+  requireUser(user, ['admin']);
+  return store.list('users').map(withoutPassword);
+}
+
+export function updateAccount(store, admin, id, { role, name }) {
+  requireUser(admin, ['admin']);
+  const target = store.list('users').find((item) => item.id === Number(id));
+  if (!target) throw fail(404, '找不到使用者');
+  const changes = {};
+  if (role !== undefined) {
+    if (!ROLES.includes(role)) throw fail(400, '角色不正確');
+    // 避免管理員誤改後無法再進入後台
+    if (target.id === admin.id && role !== target.role) throw fail(400, '無法變更自己的角色');
+    changes.role = role;
+  }
+  if (name !== undefined) changes.name = cleanText(name, '姓名', 50);
+  updateUser(store, target.id, changes);
+  return withoutPassword({ ...target, ...changes });
 }

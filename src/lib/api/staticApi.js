@@ -3,6 +3,7 @@ import { saveLocalMedia } from '@/lib/media/localMedia';
 import { isLive } from './services/common';
 import { filterCourses } from './services/catalog';
 import * as auth from './services/auth';
+import * as cart from './services/cart';
 import * as coupons from './services/coupons';
 import * as learning from './services/learning';
 import * as orders from './services/orders';
@@ -16,6 +17,7 @@ const ORDERS_KEY = 'triangle_orders';
 const COURSES_KEY = 'triangle_courses';
 const NOTIFICATIONS_KEY = 'triangle_notifications';
 const ADS_KEY = 'triangle_ads';
+const GUEST_CART_KEY = 'triangle_cart_guest';
 const STUDY_LOGS_KEY = 'triangle_study_logs';
 const DATA_URL = `${import.meta.env.BASE_URL}data/db.json`;
 const DEMO_ACCOUNT = 'demo_user';
@@ -152,6 +154,14 @@ function getOrders(db) {
 
 function saveOrders(orders) {
   localStorage.setItem(ORDERS_KEY, JSON.stringify(orders));
+}
+
+function readItems(key) {
+  try {
+    return JSON.parse(localStorage.getItem(key)) ?? [];
+  } catch {
+    return [];
+  }
 }
 
 function getCurrentUser() {
@@ -357,8 +367,8 @@ export const staticApi = {
 
   // 靜態網站無法寄信，把信件的連結交給畫面顯示
   async requestPasswordReset(account) {
-    const { token, maskedEmail, minutes } = auth.requestPasswordReset(await getStore(), account);
-    return { email: maskedEmail, minutes, demoToken: token };
+    const { token, minutes } = auth.requestPasswordReset(await getStore(), account);
+    return { minutes, demoToken: token };
   },
 
   async resetPassword(data) {
@@ -374,16 +384,11 @@ export const staticApi = {
 
   _getCartKey() {
     const user = getCurrentUser();
-    return user ? `triangle_cart_${user.id}` : 'triangle_cart_guest';
+    return user ? `triangle_cart_${user.id}` : GUEST_CART_KEY;
   },
 
   _readCart() {
-    try {
-      const stored = localStorage.getItem(this._getCartKey());
-      return stored ? JSON.parse(stored) : [];
-    } catch {
-      return [];
-    }
+    return readItems(this._getCartKey());
   },
 
   _saveCart(items) {
@@ -396,18 +401,9 @@ export const staticApi = {
   },
 
   async addToCart(courseId) {
-    const db = await loadDb();
-    const courses = getMutableCourses(db);
-    const course = courses.find((item) => item.id === Number(courseId));
-    if (!course || !isLive(course)) throw new Error('找不到課程');
-
-    const prev = this._readCart();
-    if (prev.some((item) => item.id === course.id)) throw new Error('此課程已在購物車中');
-    if (prev.length >= 3) throw new Error('購物車已達上限');
-
-    const next = [...prev, { id: course.id, title: course.title, price: course.price }];
-    this._saveCart(next);
-    return { items: next };
+    const items = this._readCart();
+    const next = cart.addCartItem(await getStore(), getCurrentUser(), items, courseId);
+    return { items: this._saveCart(next) };
   },
 
   async removeFromCart(courseId) {
@@ -423,36 +419,11 @@ export const staticApi = {
 
   async mergeGuestCart() {
     const user = requireUser();
-    const guestKey = 'triangle_cart_guest';
-    let guestItems = [];
-    try {
-      const stored = localStorage.getItem(guestKey);
-      guestItems = stored ? JSON.parse(stored) : [];
-    } catch {
-      guestItems = [];
-    }
-    if (!guestItems.length) {
-      return { items: this._readCart() };
-    }
-
-    const userKey = `triangle_cart_${user.id}`;
-    let userItems = [];
-    try {
-      const stored = localStorage.getItem(userKey);
-      userItems = stored ? JSON.parse(stored) : [];
-    } catch {
-      userItems = [];
-    }
-
-    const merged = [...userItems];
-    for (const item of guestItems) {
-      if (merged.length >= 3) break;
-      if (!merged.some((i) => i.id === item.id)) merged.push(item);
-    }
-
-    localStorage.setItem(userKey, JSON.stringify(merged));
-    localStorage.removeItem(guestKey);
-    return { items: merged };
+    const guestItems = readItems(GUEST_CART_KEY);
+    if (!guestItems.length) return { items: this._readCart() };
+    const merged = cart.mergeCartItems(await getStore(), user, this._readCart(), guestItems);
+    localStorage.removeItem(GUEST_CART_KEY);
+    return { items: this._saveCart(merged) };
   },
 
   async getProfile() {
@@ -673,24 +644,11 @@ export const staticApi = {
   },
 
   async getAdminUsers() {
-    const user = requireUser();
-    if (user.role !== 'admin') throw new Error('權限不足');
-    const db = await loadDb();
-    return getUsers(db).map(({ password, ...rest }) => rest);
+    return auth.getAllUsers(await getStore(), getCurrentUser());
   },
 
-  async updateAdminUser(id, { role, name }) {
-    const user = requireUser();
-    if (user.role !== 'admin') throw new Error('權限不足');
-    const db = await loadDb();
-    const users = getUsers(db);
-    const index = users.findIndex((u) => u.id === Number(id));
-    if (index === -1) throw new Error('找不到使用者');
-    if (role) users[index] = { ...users[index], role };
-    if (name) users[index] = { ...users[index], name };
-    saveUsers(users);
-    const { password, ...safeUser } = users[index];
-    return safeUser;
+  async updateAdminUser(id, data) {
+    return auth.updateAccount(await getStore(), getCurrentUser(), id, data);
   },
 
   async getTags() {

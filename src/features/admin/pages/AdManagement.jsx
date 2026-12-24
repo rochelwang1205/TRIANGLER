@@ -32,14 +32,13 @@ export default function AdManagement() {
     }
   };
 
-  const handleToggle = async (ad) => {
-    await updateAd.mutateAsync({ id: ad.id, data: { active: !ad.active } });
+  const handleToggle = (ad) => updateAd.mutate({ id: ad.id, data: { active: !ad.active } });
+
+  const handleDelete = (id) => {
+    if (window.confirm('確定刪除此廣告？')) deleteAd.mutate(id);
   };
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('確定刪除此廣告？')) return;
-    await deleteAd.mutateAsync(id);
-  };
+  const error = updateAd.error ?? deleteAd.error;
 
   if (!isAdmin) {
     return (
@@ -86,6 +85,7 @@ export default function AdManagement() {
           </form>
         )}
 
+        {error && <p className="auth-error" role="alert">{error.message}</p>}
         {isPending && <ListSkeleton />}
 
         <div className="ad-list">

@@ -1,5 +1,6 @@
 import express from 'express';
 import { rateLimit } from 'express-rate-limit';
+import helmet from 'helmet';
 import { fileURLToPath } from 'url';
 import path from 'path';
 import fs from 'fs';
@@ -27,6 +28,7 @@ import {
   requireUser,
 } from '../src/lib/api/services/common.js';
 import * as auth from '../src/lib/api/services/auth.js';
+import * as cart from '../src/lib/api/services/cart.js';
 import { filterCourses } from '../src/lib/api/services/catalog.js';
 import * as coupons from '../src/lib/api/services/coupons.js';
 import * as learning from '../src/lib/api/services/learning.js';
@@ -38,15 +40,14 @@ import { recommendCourses } from '../src/features/recommend/utils/recommendCours
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT ?? 3001;
-const CART_MAX = 3;
-const ROLES = ['student', 'teacher', 'admin'];
 const UPLOADS_DIR = path.join(__dirname, 'uploads');
 const APP_URL = process.env.APP_URL ?? 'http://localhost:3000/TRIANGLER';
 
 const app = express();
-app.disable('x-powered-by');
-// 課程封面以 data URL 隨課程資料送出，需要比預設 100 KB 更大的上限
-app.use(express.json({ limit: '2mb' }));
+app.use(helmet());
+// 課程封面與廣告圖片以 data URL 送出，需要比預設 100 KB 更大的上限
+app.use(['/api/teacher/courses', '/api/admin/ads'], express.json({ limit: '2mb' }));
+app.use(express.json());
 
 const swaggerDocument = yaml.parse(fs.readFileSync(path.join(__dirname, 'swagger.yaml'), 'utf8'));
 app.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
@@ -91,6 +92,15 @@ const limitFailures = rateLimit({
   message: { message: '嘗試次數過多，請 15 分鐘後再試' },
 });
 
+// 不論成功或失敗都計算次數，避免大量寄信
+const limitEmails = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: '申請次數過多，請 15 分鐘後再試' },
+});
+
 function addItem(store, name, values) {
   const items = store.list(name);
   store.save(name, [...items, { id: nextId(items), ...values }]);
@@ -111,7 +121,7 @@ app.get('/api', (req, res) => {
 app.post('/api/auth/login', limitFailures, handleLogin((store, req) =>
   auth.login(store, req.body)));
 
-app.post('/api/auth/register', handleLogin((store, req) => auth.register(store, req.body), 201));
+app.post('/api/auth/register', limitFailures, handleLogin((store, req) => auth.register(store, req.body), 201));
 
 app.post('/api/auth/social', handleLogin((store, req) =>
   auth.socialLogin(store, req.body.provider)));
@@ -129,14 +139,16 @@ app.post('/api/auth/logout', (req, res, next) => {
 });
 
 // 沒有串接寄信服務：信件存在 emails 資料表
-app.post('/api/auth/forgot-password', limitFailures, handle((store, user, req) => {
-  const { token, email, maskedEmail, minutes } = auth.requestPasswordReset(store, req.body.account);
-  addItem(store, 'emails', {
-    to: email,
-    subject: '重設您的 Triangle 密碼',
-    body: `請在 ${minutes} 分鐘內開啟連結設定新密碼：${APP_URL}/reset-password?token=${token}`,
-  });
-  return { email: maskedEmail, minutes };
+app.post('/api/auth/forgot-password', limitEmails, handle((store, user, req) => {
+  const { token, email, minutes } = auth.requestPasswordReset(store, req.body.account);
+  if (token) {
+    addItem(store, 'emails', {
+      to: email,
+      subject: '重設您的 Triangle 密碼',
+      body: `請在 ${minutes} 分鐘內開啟連結設定新密碼：${APP_URL}/reset-password?token=${token}`,
+    });
+  }
+  return { minutes };
 }));
 
 app.post('/api/auth/reset-password', limitFailures, handle((store, user, req) => {
@@ -156,7 +168,7 @@ app.get('/api/tags', handle((store) => platform.getTags(store)));
 app.get('/api/active-ads', handle((store) => platform.getActiveAds(store)));
 app.get('/api/payment-methods', handle((store) => platform.getPaymentMethods(store)));
 
-app.post('/api/inquiries', handle((store, user, req) => {
+app.post('/api/inquiries', limitEmails, handle((store, user, req) => {
   const inquiry = {
     name: cleanText(req.body.name, '稱呼', 50),
     email: cleanText(req.body.email, '聯絡信箱', 100),
@@ -231,32 +243,29 @@ app.get('/api/cart', handle((store, user, req) => ({
 
 app.post('/api/cart', handle((store, user, req) => {
   if (!req.body.courseId) throw fail(400, '請提供課程 ID');
-  const { id, title, price, ...course } = findCourse(store, req.body.courseId);
-  if (!isLive(course)) throw fail(404, '找不到課程');
-
-  const cart = currentCart(user, req);
-  const items = getCart(store, cart);
-  if (items.some((item) => item.id === id)) throw fail(409, '此課程已在購物車中');
-  if (items.length >= CART_MAX) throw fail(400, '購物車已達上限');
-  return setCart(store, cart, [...items, { id, title, price }]);
+  const current = currentCart(user, req);
+  const items = cart.addCartItem(store, user, getCart(store, current), req.body.courseId);
+  return setCart(store, current, items);
 }));
 
 app.delete('/api/cart/:courseId', handle((store, user, req) => {
-  const cart = currentCart(user, req);
-  const items = getCart(store, cart).filter((item) => item.id !== Number(req.params.courseId));
-  return setCart(store, cart, items);
+  const current = currentCart(user, req);
+  const items = getCart(store, current).filter((item) => item.id !== Number(req.params.courseId));
+  return setCart(store, current, items);
 }));
 
 app.delete('/api/cart', handle((store, user, req) => setCart(store, currentCart(user, req), [])));
 
 app.post('/api/cart/merge-guest', handle((store, user, req) => {
   requireUser(user);
-  const items = getCart(store, memberCart(user));
-  const added = getCart(store, guestCart(req)).filter(
-    (guest) => !items.some(({ id }) => id === guest.id)
+  const merged = cart.mergeCartItems(
+    store,
+    user,
+    getCart(store, memberCart(user)),
+    getCart(store, guestCart(req))
   );
   setCart(store, guestCart(req), []);
-  return setCart(store, memberCart(user), [...items, ...added].slice(0, CART_MAX));
+  return setCart(store, memberCart(user), merged);
 }));
 
 // --- 會員 ---
@@ -394,6 +403,11 @@ app.get('/api/teacher/courses/:id/students', handle((store, user, req) =>
   orders.getCourseStudents(store, user, req.params.id)));
 
 const VIDEO_EXTENSIONS = { 'video/mp4': 'mp4', 'video/webm': 'webm' };
+// 檢查檔案開頭的格式標記，不只相信瀏覽器送來的類型
+const VIDEO_SIGNATURES = {
+  'video/mp4': (file) => file.toString('latin1', 4, 8) === 'ftyp',
+  'video/webm': (file) => file.toString('hex', 0, 4) === '1a45dfa3',
+};
 
 async function requireTeacher(req, res, next) {
   try {
@@ -412,7 +426,11 @@ app.post(
     if (!Buffer.isBuffer(req.body) || !req.body.length) {
       return res.status(400).json({ message: '格式錯誤，請上傳 MP4 或 WebM 影片' });
     }
-    const name = `${randomUUID()}.${VIDEO_EXTENSIONS[req.headers['content-type']]}`;
+    const type = Object.keys(VIDEO_EXTENSIONS).find((item) => req.is(item));
+    if (!VIDEO_SIGNATURES[type](req.body)) {
+      return res.status(400).json({ message: '檔案內容不是 MP4 或 WebM 影片' });
+    }
+    const name = `${randomUUID()}.${VIDEO_EXTENSIONS[type]}`;
     fs.mkdirSync(UPLOADS_DIR, { recursive: true });
     fs.writeFileSync(path.join(UPLOADS_DIR, name), req.body);
     res.status(201).json({ url: `/api/media/${name}` });
@@ -453,22 +471,10 @@ app.post('/api/admin/coupons', handle((store, user, req) =>
 app.patch('/api/admin/coupons/:id', handle((store, user, req) =>
   coupons.updateCoupon(store, user, req.params.id, req.body)));
 
-const withoutPassword = ({ password: _password, ...user }) => user;
+app.get('/api/admin/users', handle((store, user) => auth.getAllUsers(store, user)));
 
-app.get('/api/admin/users', handle((store, user) => {
-  requireUser(user, ['admin']);
-  return store.list('users').map(withoutPassword);
-}));
-
-app.patch('/api/admin/users/:id', handle((store, user, req) => {
-  requireUser(user, ['admin']);
-  const target = store.list('users').find((item) => item.id === Number(req.params.id));
-  if (!target) throw fail(404, '找不到使用者');
-  const { role = target.role, name = target.name } = req.body;
-  if (!ROLES.includes(role)) throw fail(400, '角色不正確');
-  const updated = { ...target, role, name: cleanText(name, '姓名', 50) };
-  return withoutPassword(replaceItem(store, 'users', updated));
-}));
+app.patch('/api/admin/users/:id', handle((store, user, req) =>
+  auth.updateAccount(store, user, req.params.id, req.body)));
 
 app.post('/api/admin/tags', handle((store, user, req) =>
   platform.createTag(store, user, req.body), 201));
@@ -517,6 +523,7 @@ app.get('/', (req, res) => res.redirect('/docs'));
 
 // Express 以四個參數辨識錯誤處理函式
 app.use((error, req, res, _next) => {
+  if (error.type) return res.status(error.status).json({ message: '請求內容格式錯誤或太大' });
   if (error.status) return res.status(error.status).json({ message: error.message });
   // PostgreSQL 22、23 類錯誤：資料不符合欄位格式或限制
   if (/^2[23]/.test(error.code)) {

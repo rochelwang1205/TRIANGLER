@@ -7,7 +7,7 @@ import { ListSkeleton } from '@/components/Skeleton';
 const ROLES = ['student', 'teacher', 'admin'];
 
 export default function UserManagement() {
-  const { isAdmin } = useAuth();
+  const { isAdmin, user: me } = useAuth();
   const { data: users, isPending } = useAdminUsers({ enabled: isAdmin });
   const updateUser = useUpdateAdminUser();
 
@@ -43,9 +43,10 @@ export default function UserManagement() {
                 <p>{user.account}</p>
               </div>
               <select
+                aria-label={`${user.name}的角色`}
                 value={user.role ?? 'student'}
                 onChange={(e) => handleRoleChange(user.id, e.target.value)}
-                disabled={updateUser.isPending}
+                disabled={updateUser.isPending || user.id === me.id}
               >
                 {ROLES.map((role) => (
                   <option key={role} value={role}>{ROLE_LABELS[role]}</option>

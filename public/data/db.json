@@ -929,13 +929,6 @@
           "image": "/images/courses/daily-1.png",
           "progress": 72,
           "lastStudy": "2026-07-29 09:15"
-        },
-        {
-          "courseId": 12,
-          "title": "日常會話100句",
-          "image": "/images/courses/daily-2.png",
-          "progress": 0,
-          "lastStudy": "2026-08-01 07:23"
         }
       ],
       "savedCourses": [

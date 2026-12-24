@@ -25,10 +25,12 @@ beforeEach(() => {
 const create = (data = {}) => createCourse(store, teacher, { title: '寫作', ...data });
 
 describe('course editing', () => {
-  it('only lets the owner edit, and not after publishing', () => {
+  it('only lets the owner edit, and not during or after the review', () => {
     const { id } = create();
     expect(() => updateCourse(store, otherTeacher, id, { title: 'x' })).toThrow('找不到課程');
     expect(updateCourse(store, teacher, id, { price: '1200' }).price).toBe(1200);
+    store.list('courses')[0].status = 'pending_review';
+    expect(() => updateCourse(store, teacher, id, { price: 9 })).toThrow('審核中的課程');
     store.list('courses')[0].status = 'published';
     expect(() => updateCourse(store, teacher, id, { title: 'x' })).toThrow('已上架課程');
   });
