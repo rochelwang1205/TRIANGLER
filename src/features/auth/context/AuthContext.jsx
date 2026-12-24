@@ -9,11 +9,14 @@ const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(getStoredUser);
+  // 區分使用者主動登出與登入過期，前者不需要再提示登入
+  const [signedOut, setSignedOut] = useState(false);
 
   const login = useCallback((loggedInUser) => {
     queryClient.clear();
     localStorage.setItem('user', JSON.stringify(loggedInUser));
     setUser(loggedInUser);
+    setSignedOut(false);
   }, []);
 
   const clearUser = useCallback(() => {
@@ -28,6 +31,7 @@ export function AuthProvider({ children }) {
     } catch (error) {
       console.error(error);
     }
+    setSignedOut(true);
     clearUser();
   }, [clearUser]);
 
@@ -54,13 +58,14 @@ export function AuthProvider({ children }) {
       user,
       role,
       isLoggedIn: Boolean(user),
+      signedOut,
       isStudent: role === ROLES.STUDENT,
       isTeacher: role === ROLES.TEACHER,
       isAdmin: role === ROLES.ADMIN,
       login,
       logout,
     }),
-    [user, role, login, logout]
+    [user, signedOut, role, login, logout]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

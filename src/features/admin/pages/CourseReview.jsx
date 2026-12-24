@@ -125,7 +125,7 @@ export default function CourseReview() {
           onSaved={() => { setListingTarget(null); setMessage('設定完成'); }}
         />
       )}
-      <ModalOverlay show={Boolean(rejectTarget)} onClose={closeRejectModal} size="sm">
+      <ModalOverlay show={Boolean(rejectTarget)} onClose={closeRejectModal} size="sm" label="退回課程">
         <div className="reject-modal">
           <h5>退回課程</h5>
           <p>確定要退回「{rejectTarget?.title}」嗎？</p>

@@ -12,6 +12,7 @@
   - [Built with](#built-with)
   - [Features by Role](#features-by-role)
   - [The following goals](#the-following-goals)
+  - [Documentation](#documentation)
   - [Deploy & Demo Notes](#deploy--demo-notes)
   - [Useful resources](#useful-resources)
 - [Author](#author)
@@ -41,12 +42,12 @@
 ### Built with
 
 **Frontend**
-- React 18、Vite 6、React Router 6
+- React 18、Vite 6、React Router 7
 - Bootstrap 5、SASS/SCSS（自訂 BEM 元件樣式）
 - TanStack React Query、react-hook-form、Zod
 - react-icons
 
-**API & Mock Server**
+**API & Database**
 - Express + PostgreSQL（Docker Compose）
 - OpenAPI 3.0（Swagger UI）
 - 靜態 API 模式（GitHub Pages 部署用）
@@ -87,6 +88,8 @@
 
 ### The following goals
 
+- ✅ 2026/12/24 自動化測試、資安檢查與技術文件
+- ✅ 2026/12/24 學習時數紀錄、優惠碼、訂單明細
 - ✅ 2026/12/24 安全登入：HttpOnly cookie、登入紀錄可撤銷、密碼錯誤次數限制
 - ✅ 2026/12/24 PostgreSQL 資料庫（Docker）：取代 json-server
 - ✅ 2026/12/22 登入註冊：快速登入示範、密碼重設信、生日欄位（1B）
@@ -106,6 +109,13 @@
 - 🔥 2024/12/28 本機 client + server 測試、BrowserRouter（3.5hrs）
 - ⛓️ 2024/12/25 環境建置 — Swagger mock API
 - 🎈 2024/11/29 專案環境初始化
+
+### Documentation
+
+- [系統架構](docs/architecture.md)：兩種執行方式、結帳流程、主要決定與取捨
+- [資料庫設計](docs/database.md)：資料表與關聯圖
+- [資安設計](docs/security.md)：防護方式與已知限制
+- API 文件：啟動 API 後開啟 http://localhost:3001/docs
 
 ### Deploy & Demo Notes
 
@@ -139,7 +149,17 @@ Adminer 登入：系統選 PostgreSQL，伺服器 `db`，帳號 `triangle`，密
 - `npm run db:down`：停止容器，資料會保留
 - `docker compose up -d --build`：連同 API 一起在 Docker 執行，再用 `npm run dev:server` 啟動前端
 
-資料表與關聯圖見 [docs/database.md](docs/database.md)。
+
+### Tests
+
+| 指令 | 內容 | 執行前 |
+|------|------|--------|
+| `npm test` | 共用規則、表單驗證與元件 | |
+| `npm run test:e2e` | 靜態版：所有頁面與主要流程，桌機與手機 | `npm run build` |
+| `npm run test:e2e:server` | 資料庫版：同一套測試 | `npm run db:up` |
+| `npm run test:api` | API 與登入安全；會故意輸入錯誤密碼，之後 15 分鐘無法登入 | `npm run db:up`、`npm run server` |
+
+第一次執行瀏覽器測試前，先執行 `npx playwright install chromium`。每個 PR 都會自動執行全部測試，通過後才會部署。
 
 ### Tests
 

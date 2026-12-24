@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import AuthLoginModal from '@/features/auth/components/AuthLoginModal';
 import { useAuth } from '@/features/auth/context/AuthContext';
@@ -5,7 +6,12 @@ import { getDashboardPath } from '@/features/auth/constants/roles';
 
 export default function ProtectedRoute({ allowedRoles, children }) {
   const navigate = useNavigate();
-  const { isLoggedIn, role } = useAuth();
+  const { isLoggedIn, signedOut, role } = useAuth();
+  const wasLoggedIn = useRef(false);
+  if (isLoggedIn) wasLoggedIn.current = true;
+
+  // 在這個頁面按下登出時直接回首頁，不顯示登入視窗
+  if (!isLoggedIn && signedOut && wasLoggedIn.current) return <Navigate to="/" replace />;
 
   if (!isLoggedIn) {
     return (
