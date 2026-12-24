@@ -1,1 +1,0 @@
-import{P as o,w as t,x as n,n as a}from"./index-DWYL2XjV.js";function l(r={}){const{user:e}=o(),{enabled:s=!0,...u}=r;return t({queryKey:[...n.profile,(e==null?void 0:e.id)??"guest"],queryFn:()=>a.getProfile(),enabled:!!e&&s,...u})}export{l as u};
