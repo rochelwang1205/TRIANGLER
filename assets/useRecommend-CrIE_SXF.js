@@ -1,0 +1,1 @@
+import{w as n,J as t,n as e,x as i}from"./index-DWYL2XjV.js";function r(u={}){return n({queryKey:i.quiz,queryFn:()=>e.getQuizQuestions(),...u})}function a(u={}){return t({mutationFn:s=>e.submitRecommend(s),...u})}export{a,r as u};
