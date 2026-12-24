@@ -87,7 +87,8 @@
 
 ### The following goals
 
-- ✅ 2026/12/24 PostgreSQL 資料庫（Docker）：29 張資料表，取代 json-server
+- ✅ 2026/12/24 安全登入：HttpOnly cookie、登入紀錄可撤銷、密碼錯誤次數限制
+- ✅ 2026/12/24 PostgreSQL 資料庫（Docker）：取代 json-server
 - ✅ 2026/12/22 登入註冊：快速登入示範、密碼重設信、生日欄位（1B）
 - ✅ 2026/12/22 管理員端：支付系統、標籤、平台通知、上架時間與標籤、首頁廣告（2B-3）
 - ✅ 2026/12/22 老師端：上傳封面與章節影片、回覆留言、查看課程評價（2C-3、2C-4）
@@ -134,7 +135,7 @@ npm run dev:all   # 啟動前端與 API，第一次會自動建表並寫入示�
 
 Adminer 登入：系統選 PostgreSQL，伺服器 `db`，帳號 `triangle`，密碼 `triangle_dev`，資料庫 `triangle`。
 
-- `npm run db:reset`：刪除所有資料，重建資料表與示範資料
+- `npm run db:reset`：刪除所有資料，重建資料表與示範資料；更新程式後如果出現「資料表結構已經更新」，也執行這個指令
 - `npm run db:down`：停止容器，資料會保留
 - `docker compose up -d --build`：連同 API 一起在 Docker 執行，再用 `npm run dev:server` 啟動前端
 

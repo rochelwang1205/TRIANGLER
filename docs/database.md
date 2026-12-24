@@ -1,12 +1,13 @@
 # 資料庫設計
 
-PostgreSQL 17，共 29 張資料表。結構在 [`server/db/schema.sql`](../server/db/schema.sql)，示範資料來自 `server/db.json`，由 [`server/db/seed.js`](../server/db/seed.js) 寫入。
+PostgreSQL 17，共 30 張資料表。結構在 [`server/db/schema.sql`](../server/db/schema.sql)，示範資料來自 `server/db.json`，由 [`server/db/seed.js`](../server/db/seed.js) 寫入。
 
 ## 關聯圖
 
 ```mermaid
 erDiagram
   users ||--o{ user_achievements : "學習成就"
+  users ||--o{ sessions : "登入狀態"
   users ||--o{ password_resets : "重設密碼"
   users ||--o{ courses : "老師開課"
   users ||--o{ enrollments : "我的課程"
@@ -38,8 +39,9 @@ erDiagram
 ## 設計重點
 
 - **密碼**以 scrypt 雜湊儲存在 `users.password_hash`。快速登入的示範帳號沒有密碼。
+- **登入**以 HttpOnly、SameSite=Strict 的 cookie 記錄，`sessions` 只存 token 的 SHA-256 雜湊，7 天有效。改密碼會登出其他裝置。
 - **訂單**保留下單當時的課程名稱、價格與付款方式，之後修改課程不影響舊訂單。一筆訂單對應一門課。
-- **購物車**只存課程編號，名稱與價格以課程目前的資料為準。
+- **購物車**屬於會員或訪客（各瀏覽器有自己的 `guest_id`），只存課程編號，名稱與價格以課程目前的資料為準。
 - **課程單元**的 `is_template` 區分示範大綱與老師建立的章節，後者優先顯示。
 - **評價**限制每人每課一則（`UNIQUE (course_id, user_id)`）。`testimonials` 是沒有對應會員的示範好評。
 - **信件**沒有真的寄出，重設密碼信存在 `emails`，可以在 Adminer 查看。

@@ -5,7 +5,3 @@ export function getStoredUser() {
     return null;
   }
 }
-
-export function isLoggedIn() {
-  return Boolean(getStoredUser() && localStorage.getItem('token'));
-}

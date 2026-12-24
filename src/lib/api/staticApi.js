@@ -236,9 +236,10 @@ async function getStore() {
     },
     getProfile: (userId) => getProfileForUser(db, userId),
     saveProfile: (profile) => saveProfiles({ ...getProfiles(db), [profile.userId]: profile }),
-    // 靜態版的資料只在使用者自己的瀏覽器，密碼不加密
+    // 靜態版的資料只在使用者自己的瀏覽器，密碼與連結都不加密
     hashPassword: (password) => password,
     verifyPassword: (password, saved) => password === saved,
+    hashToken: (token) => token,
     getCourseDetail: (course) =>
       db.courseDetails?.find((item) => item.courseId === course.id) ??
       buildDefaultCourseDetail(course),
@@ -329,6 +330,13 @@ export const staticApi = {
     const db = await loadDb();
     return { courses: recommendCourses(getMutableCourses(db), answers) };
   },
+
+  // 靜態版的登入狀態就是瀏覽器保存的 user
+  async getSession() {
+    return { user: getCurrentUser() };
+  },
+
+  async logout() {},
 
   async login(account, password) {
     return auth.login(await getStore(), { account, password });

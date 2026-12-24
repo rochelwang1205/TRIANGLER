@@ -27,8 +27,16 @@ CREATE TABLE user_achievements (
 );
 COMMENT ON TABLE user_achievements IS '學習成就：連續學習、累積時數、完成課程';
 
+CREATE TABLE sessions (
+  token_hash text PRIMARY KEY,
+  user_id    integer NOT NULL REFERENCES users ON DELETE CASCADE,
+  expires_at timestamptz NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+COMMENT ON TABLE sessions IS '登入狀態，7 天有效；只存 token 的 SHA-256 雜湊';
+
 CREATE TABLE password_resets (
-  token      text PRIMARY KEY,
+  token_hash text PRIMARY KEY,
   user_id    integer NOT NULL REFERENCES users ON DELETE CASCADE,
   expires_at timestamptz NOT NULL
 );
@@ -183,10 +191,13 @@ COMMENT ON TABLE payment_methods IS '付款方式';
 CREATE TABLE cart_items (
   id        integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   user_id   integer REFERENCES users ON DELETE CASCADE,
+  guest_id  text,
   course_id integer NOT NULL REFERENCES courses ON DELETE CASCADE,
-  UNIQUE NULLS NOT DISTINCT (user_id, course_id)
+  CHECK (num_nonnulls(user_id, guest_id) = 1),
+  UNIQUE (user_id, course_id),
+  UNIQUE (guest_id, course_id)
 );
-COMMENT ON TABLE cart_items IS '購物車；user_id 空白表示未登入的訪客';
+COMMENT ON TABLE cart_items IS '購物車；屬於會員（user_id）或未登入的訪客（guest_id）';
 
 CREATE TABLE orders (
   id             text PRIMARY KEY,

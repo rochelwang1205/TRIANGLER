@@ -1,4 +1,6 @@
-import { createContext, useContext, useMemo, useState, useCallback } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, useCallback } from 'react';
+import { api } from '@/lib/api/api';
+import { SESSION_EXPIRED } from '@/lib/api/serverApi';
 import { getStoredUser } from '../utils/auth';
 import { ROLES } from '../constants/roles';
 import { queryClient } from '@/lib/react-query/queryClient';
@@ -8,19 +10,42 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(getStoredUser);
 
-  const login = useCallback((loggedInUser, token) => {
+  const login = useCallback((loggedInUser) => {
     queryClient.clear();
-    localStorage.setItem('token', token);
     localStorage.setItem('user', JSON.stringify(loggedInUser));
     setUser(loggedInUser);
   }, []);
 
-  const logout = useCallback(() => {
+  const clearUser = useCallback(() => {
     queryClient.clear();
-    localStorage.removeItem('token');
     localStorage.removeItem('user');
     setUser(null);
   }, []);
+
+  const logout = useCallback(async () => {
+    try {
+      await api.logout();
+    } catch (error) {
+      console.error(error);
+    }
+    clearUser();
+  }, [clearUser]);
+
+  // 保存的 user 只供畫面先行顯示，實際登入狀態以伺服器為準
+  useEffect(() => {
+    const stored = getStoredUser();
+    if (stored) {
+      api
+        .getSession()
+        .then(({ user: current }) => {
+          if (!current) clearUser();
+          else if (JSON.stringify(current) !== JSON.stringify(stored)) login(current);
+        })
+        .catch(console.error);
+    }
+    window.addEventListener(SESSION_EXPIRED, clearUser);
+    return () => window.removeEventListener(SESSION_EXPIRED, clearUser);
+  }, [clearUser, login]);
 
   const role = user?.role ?? ROLES.STUDENT;
 

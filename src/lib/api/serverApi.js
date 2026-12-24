@@ -1,14 +1,16 @@
 const BASE_URL = '/api';
 
+// 登入過期時通知 AuthContext 清除畫面上的登入狀態
+export const SESSION_EXPIRED = 'triangle:session-expired';
+
 async function request(path, options = {}) {
   const headers = { 'Content-Type': 'application/json', ...options.headers };
-  const token = localStorage.getItem('token');
-  if (token) headers.Authorization = `Bearer ${token}`;
 
   const response = await fetch(`${BASE_URL}${path}`, { ...options, headers });
   const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
+    if (response.status === 401) window.dispatchEvent(new Event(SESSION_EXPIRED));
     throw new Error(data.message || '請求失敗');
   }
 
@@ -60,6 +62,14 @@ export const serverApi = {
       method: 'POST',
       body: JSON.stringify({ answers }),
     });
+  },
+
+  getSession() {
+    return request('/auth/session');
+  },
+
+  logout() {
+    return request('/auth/logout', { method: 'POST' });
   },
 
   login(account, password) {

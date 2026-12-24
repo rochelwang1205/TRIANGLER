@@ -12,6 +12,7 @@ export function createMemoryStore({ profiles = {}, details = {}, ...collections 
     },
     hashPassword: (password) => `hashed:${password}`,
     verifyPassword: (password, hash) => hash === `hashed:${password}`,
+    hashToken: (token) => `hashed:${token}`,
     getCourseDetail: (course) => details[course.id] ?? { units: [], reviews: [] },
   };
 }

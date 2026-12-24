@@ -26,7 +26,7 @@ export function isEmail(value) {
   return EMAIL_PATTERN.test(value);
 }
 
-function toPublicUser(user) {
+export function toPublicUser(user) {
   return { id: user.id, account: user.account, name: user.name, role: user.role ?? 'student' };
 }
 
@@ -43,10 +43,6 @@ export function buildProfileResponse(user, profile, orders) {
     savedCourses: profile.savedCourses,
     orders: orders.map(({ id, date, title, price, status }) => ({ id, date, title, price, status })),
   };
-}
-
-function buildAuthResponse(user) {
-  return { token: `mock-jwt-token-${user.id}`, user: toPublicUser(user) };
 }
 
 function checkNewPassword(password, confirmPassword) {
@@ -81,7 +77,7 @@ export function login(store, { account, password } = {}) {
   if (!user?.password || !store.verifyPassword(password, user.password)) {
     throw fail(401, '帳號或密碼錯誤');
   }
-  return buildAuthResponse(user);
+  return { user: toPublicUser(user) };
 }
 
 export function register(store, { account, password, confirmPassword, birthday } = {}) {
@@ -92,7 +88,7 @@ export function register(store, { account, password, confirmPassword, birthday }
 
   const user = addUser(store, { account: name, password: store.hashPassword(password), name });
   store.saveProfile({ ...store.getProfile(user.id), birthday });
-  return buildAuthResponse(user);
+  return { user: toPublicUser(user) };
 }
 
 // 示範流程：沒有連線到 Google、Facebook 或 Apple，每個平台對應一個示範帳號
@@ -106,10 +102,10 @@ export function socialLogin(store, provider) {
       name: `${SOCIAL_PROVIDERS[provider]} 示範用戶`,
       provider,
     });
-  return buildAuthResponse(user);
+  return { user: toPublicUser(user) };
 }
 
-function createToken() {
+export function createToken() {
   const bytes = globalThis.crypto.getRandomValues(new Uint8Array(24));
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
@@ -134,7 +130,11 @@ export function requestPasswordReset(store, account, now = Date.now()) {
     .filter((item) => item.userId !== user.id && item.expiresAt > now);
   store.save('passwordResets', [
     ...others,
-    { token, userId: user.id, expiresAt: now + RESET_MINUTES * 60 * 1000 },
+    {
+      tokenHash: store.hashToken(token),
+      userId: user.id,
+      expiresAt: now + RESET_MINUTES * 60 * 1000,
+    },
   ]);
   return { token, email, maskedEmail: maskEmail(email), minutes: RESET_MINUTES };
 }
@@ -142,12 +142,13 @@ export function requestPasswordReset(store, account, now = Date.now()) {
 export function resetPassword(store, { token, password, confirmPassword } = {}, now = Date.now()) {
   checkNewPassword(password, confirmPassword);
   const resets = store.list('passwordResets');
-  const request = resets.find((item) => item.token === token && item.expiresAt > now);
+  const tokenHash = typeof token === 'string' ? store.hashToken(token) : null;
+  const request = resets.find((item) => item.tokenHash === tokenHash && item.expiresAt > now);
   if (!request) throw fail(400, '連結已失效，請重新申請重設密碼');
 
   updateUser(store, request.userId, { password: store.hashPassword(password) });
   store.save('passwordResets', resets.filter((item) => item !== request));
-  return { message: '密碼重設成功' };
+  return { userId: request.userId };
 }
 
 export function changePassword(store, user, { currentPassword, newPassword, confirmPassword } = {}) {
