@@ -46,7 +46,7 @@ export function Login({ show, onClose, onRegister, onForgotPassword, onSocial, o
 
   if (verifying) {
     return (
-      <ModalOverlay show={show} onClose={() => {}}>
+      <ModalOverlay show={show} label="登入" onClose={() => {}}>
         <div className="auth-modal auth-modal--simple auth-modal--center">
           <h5>登入驗證中...</h5>
         </div>
@@ -55,7 +55,7 @@ export function Login({ show, onClose, onRegister, onForgotPassword, onSocial, o
   }
 
   return (
-    <ModalOverlay show={show} onClose={onClose}>
+    <ModalOverlay show={show} label="登入" onClose={onClose}>
       <div className="auth-modal">
         <div className="auth-modal__header">
           <h5>登入</h5>
@@ -141,7 +141,7 @@ export function Register({ show, onClose, onLogin, onSocial, onSuccess }) {
 
   if (verifying) {
     return (
-      <ModalOverlay show={show} onClose={() => {}}>
+      <ModalOverlay show={show} label="註冊" onClose={() => {}}>
         <div className="auth-modal auth-modal--simple auth-modal--center">
           <h5>註冊驗證中...</h5>
         </div>
@@ -152,7 +152,7 @@ export function Register({ show, onClose, onLogin, onSocial, onSuccess }) {
   if (registered) {
     const finish = () => onSuccess(registered);
     return (
-      <ModalOverlay show={show} onClose={finish}>
+      <ModalOverlay show={show} label="註冊" onClose={finish}>
         <div className="auth-modal auth-modal--simple auth-modal--center">
           <h5>註冊成功！</h5>
           <button type="button" className="btn-yellow btn-yellow--full" onClick={finish}>開始使用</button>
@@ -162,7 +162,7 @@ export function Register({ show, onClose, onLogin, onSocial, onSuccess }) {
   }
 
   return (
-    <ModalOverlay show={show} onClose={onClose}>
+    <ModalOverlay show={show} label="註冊" onClose={onClose}>
       <div className="auth-modal">
         <div className="auth-modal__header">
           <h5>註冊</h5>
