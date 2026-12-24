@@ -11,7 +11,7 @@ info:
     - FAQ：常見問題分類
     - 會員：登入、註冊、重設密碼
 
-    Mock Server 使用 json-server，預設位址：`http://localhost:3001`
+    本機伺服器使用 Express + PostgreSQL，預設位址：`http://localhost:3001`
   version: 1.0.0
   contact:
     name: Triangle Support
@@ -19,7 +19,7 @@ info:
 
 servers:
   - url: http://localhost:3001/api
-    description: 本機 json-server Mock API
+    description: 本機 API
 
 tags:
   - name: Auth
@@ -139,7 +139,7 @@ paths:
       tags: [Courses]
       summary: 取得課程列表
       description: |
-        取得所有課程，支援 json-server 查詢語法篩選。
+        取得所有課程，支援以下查詢參數。
 
         常用查詢參數：
         - `tag`：主題標籤（生活、檢定、商務、旅遊、學術）

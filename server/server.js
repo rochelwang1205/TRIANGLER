@@ -6,26 +6,36 @@ import fs from 'fs';
 import { randomUUID } from 'crypto';
 import yaml from 'yaml';
 import swaggerUi from 'swagger-ui-express';
-import jsonServer from 'json-server';
 import {
+  buildDefaultCourseDetail,
+  computeAdminStats,
   generateOrderId,
   mergeCourseWithDetail,
-  computeAdminStats,
-  buildDefaultCourseDetail,
 } from './helpers.js';
-import { isLive } from '../src/lib/api/services/common.js';
+import { setupDatabase } from './db/setup.js';
+import { withStore } from './db/store.js';
+import {
+  cleanText,
+  fail,
+  findCourse,
+  isLive,
+  nextId,
+  requireUser,
+  timestamp,
+} from '../src/lib/api/services/common.js';
 import * as auth from '../src/lib/api/services/auth.js';
+import { filterCourses } from '../src/lib/api/services/catalog.js';
+import * as learning from '../src/lib/api/services/learning.js';
 import * as platform from '../src/lib/api/services/platform.js';
 import * as teaching from '../src/lib/api/services/teaching.js';
-import * as learning from '../src/lib/api/services/learning.js';
 import { recommendCourses } from '../src/features/recommend/utils/recommendCourses.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const PORT = 3001;
+const PORT = process.env.PORT ?? 3001;
 const CART_MAX = 3;
+const ORDER_STATUSES = ['completed', 'pending', 'refunded', 'cancelled'];
+const ROLES = ['student', 'teacher', 'admin'];
 const UPLOADS_DIR = path.join(__dirname, 'uploads');
-const INQUIRIES_FILE = path.join(__dirname, 'inquiries.local.jsonl');
-const MAILS_FILE = path.join(__dirname, 'mails.local.jsonl');
 const APP_URL = process.env.APP_URL ?? 'http://localhost:3000/TRIANGLER';
 
 const app = express();
@@ -33,559 +43,379 @@ app.use(cors());
 // 課程封面以 data URL 隨課程資料送出，需要比預設 100 KB 更大的上限
 app.use(express.json({ limit: '2mb' }));
 
-const swaggerPath = path.join(__dirname, 'swagger.yaml');
-const swaggerDocument = yaml.parse(fs.readFileSync(swaggerPath, 'utf8'));
+const swaggerDocument = yaml.parse(fs.readFileSync(path.join(__dirname, 'swagger.yaml'), 'utf8'));
 app.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 
-const router = jsonServer.router(path.join(__dirname, 'db.json'));
-const middlewares = jsonServer.defaults();
-const db = router.db;
-
-app.use('/api', middlewares);
-
-function getUserIdFromToken(req) {
-  const auth = req.headers.authorization;
-  if (!auth?.startsWith('Bearer ')) return null;
-  const match = auth.slice(7).match(/mock-jwt-token-(\d+)/);
-  return match ? Number(match[1]) : null;
+function getUser(store, req) {
+  const match = req.headers.authorization?.match(/^Bearer mock-jwt-token-(\d+)$/);
+  return (match && store.list('users').find((item) => item.id === Number(match[1]))) || null;
 }
 
-function requireAuth(req, res) {
-  const userId = getUserIdFromToken(req);
-  if (!userId) {
-    res.status(401).json({ message: '請先登入' });
-    return null;
-  }
-  return userId;
-}
-
-function getUser(req) {
-  const userId = getUserIdFromToken(req);
-  if (!userId) return null;
-  return db.get('users').find({ id: userId }).value();
-}
-
-function requireRole(req, res, roles) {
-  const user = getUser(req);
-  if (!user) {
-    res.status(401).json({ message: '請先登入' });
-    return null;
-  }
-  const role = user.role ?? 'student';
-  if (!roles.includes(role)) {
-    res.status(403).json({ message: '權限不足' });
-    return null;
-  }
-  return user;
-}
-
-// 給 src/lib/api/services 使用的資料存取，與靜態模式共用同一套規則
-// 重設密碼的 token 只放在記憶體，不寫進會公開的 db.json
-const privateData = { passwordResets: [] };
-const store = {
-  list: (name) => privateData[name] ?? db.get(name).value() ?? [],
-  save: (name, items) => {
-    if (name in privateData) privateData[name] = items;
-    else db.set(name, items).write();
-  },
-  getProfile: (userId) => getUserProfile(userId),
-  saveProfile: (profile) =>
-    db.get('userProfiles').find({ userId: profile.userId }).assign(profile).write(),
-  getCourseDetail: (course) =>
-    db.get('courseDetails').find({ courseId: course.id }).value() ??
-    buildDefaultCourseDetail(course),
-};
-
+// action 收到 (store, user, req)，回傳值就是 JSON 回應
 function handle(action, successStatus = 200) {
-  return (req, res) => {
+  return async (req, res, next) => {
     try {
-      res.status(successStatus).json(action(getUser(req), req));
+      const result = await withStore((store) => action(store, getUser(store, req), req), {
+        readOnly: req.method === 'GET',
+      });
+      res.status(successStatus).json(result);
     } catch (error) {
-      if (!error.status) throw error;
-      res.status(error.status).json({ message: error.message });
+      next(error);
     }
   };
 }
 
-function getCartKey(req) {
-  const userId = getUserIdFromToken(req);
-  return userId ? `user_${userId}` : 'guest';
+function addItem(store, name, values) {
+  const items = store.list(name);
+  store.save(name, [...items, { id: nextId(items), ...values }]);
 }
 
-function getCartItems(req) {
-  const key = getCartKey(req);
-  const cart = db.get('carts').find({ key }).value();
-  return cart ? cart.items : [];
+function replaceItem(store, name, item) {
+  store.save(name, store.list(name).map((entry) => (entry.id === item.id ? item : entry)));
+  return item;
 }
 
-function saveCartItems(req, items) {
-  const key = getCartKey(req);
-  return saveCartItemsByKey(key, items);
+function findOrder(store, id) {
+  const order = store.list('orders').find((item) => item.id === id);
+  if (!order) throw fail(404, '找不到訂單');
+  return order;
 }
 
-function saveCartItemsByKey(key, items) {
-  const existing = db.get('carts').find({ key }).value();
-  if (existing) {
-    db.get('carts').find({ key }).assign({ items }).write();
-  } else {
-    db.get('carts').push({ key, items }).write();
-  }
-  return items;
+function setOrderStatus(store, order, status) {
+  if (!ORDER_STATUSES.includes(status)) throw fail(400, '訂單狀態不正確');
+  return replaceItem(store, 'orders', { ...order, status });
 }
 
-function getUserProfile(userId) {
-  let profile = db.get('userProfiles').find({ userId }).value();
-  if (!profile) {
-    const user = db.get('users').find({ id: userId }).value();
-    if (!user) return null;
-    profile = auth.createDefaultProfile(userId, user.account);
-    db.get('userProfiles').push(profile).write();
-  }
-  return profile;
-}
+const newestFirst = (a, b) => new Date(b.createdAt) - new Date(a.createdAt);
 
-function getUserOrders(userId) {
-  return db.get('orders').filter({ userId }).value();
-}
+app.get('/api', (req, res) => {
+  res.json({ message: 'Triangle API', docs: `http://localhost:${PORT}/docs` });
+});
 
-function saveSavedCourses(userId, savedCourses) {
-  db.get('userProfiles').find({ userId }).assign({ savedCourses }).write();
-}
+// --- 登入註冊 ---
+app.post('/api/auth/login', handle((store, user, req) => auth.login(store, req.body)));
 
-function addMyCourse(userId, course) {
-  const profile = getUserProfile(userId);
-  const exists = profile.myCourses.some((item) => item.courseId === course.id);
-  if (exists) return;
+app.post('/api/auth/register', handle((store, user, req) => auth.register(store, req.body), 201));
 
-  const myCourses = [
-    ...profile.myCourses,
-    {
-      courseId: course.id,
-      title: course.title,
-      image: course.image,
-      progress: 0,
-      lastStudy: new Date().toISOString().slice(0, 16).replace('T', ' '),
-    },
-  ];
+app.post('/api/auth/social', handle((store, user, req) =>
+  auth.socialLogin(store, req.body.provider)));
 
-  const completedCount = myCourses.filter((item) => item.progress >= 100).length;
-  const achievements = profile.achievements.map((item) =>
-    item.label === '完成課程' ? { ...item, value: `${completedCount} 門` } : item
-  );
-
-  db.get('userProfiles').find({ userId }).assign({ myCourses, achievements }).write();
-}
-
-app.post('/api/auth/login', handle((user, req) => auth.login(store, req.body)));
-
-app.post('/api/auth/register', handle((user, req) => auth.register(store, req.body), 201));
-
-app.post('/api/auth/social', handle((user, req) => auth.socialLogin(store, req.body.provider)));
-
-// 沒有串接寄信服務：信件寫入不進版控的檔案，並顯示在終端機
-app.post('/api/auth/forgot-password', handle((user, req) => {
+// 沒有串接寄信服務：信件存在 emails 資料表
+app.post('/api/auth/forgot-password', handle((store, user, req) => {
   const { token, email, maskedEmail, minutes } = auth.requestPasswordReset(store, req.body.account);
-  const link = `${APP_URL}/reset-password?token=${token}`;
-  const mail = { to: email, subject: '重設您的 Triangle 密碼', link };
-  fs.appendFileSync(MAILS_FILE, `${JSON.stringify(mail)}\n`);
-  console.log(`[重設密碼信] ${email} ${link}`);
+  addItem(store, 'emails', {
+    to: email,
+    subject: '重設您的 Triangle 密碼',
+    body: `請在 ${minutes} 分鐘內開啟連結設定新密碼：${APP_URL}/reset-password?token=${token}`,
+  });
   return { email: maskedEmail, minutes };
 }));
 
-app.post('/api/auth/reset-password', handle((user, req) => auth.resetPassword(store, req.body)));
+app.post('/api/auth/reset-password', handle((store, user, req) =>
+  auth.resetPassword(store, req.body)));
 
-app.post('/api/recommend', (req, res) => {
+// --- 網站內容 ---
+app.get('/api/faqCategories', handle((store) => store.list('faqCategories')));
+app.get('/api/quizQuestions', handle((store) => store.list('quizQuestions')));
+app.get('/api/testimonials', handle((store) => store.list('testimonials')));
+app.get('/api/themes', handle((store) => store.list('themes')));
+app.get('/api/popularSearches', handle((store) => store.list('popularSearches')));
+app.get('/api/tags', handle((store) => platform.getTags(store)));
+app.get('/api/active-ads', handle((store) => platform.getActiveAds(store)));
+app.get('/api/payment-methods', handle((store) => platform.getPaymentMethods(store)));
+
+app.post('/api/inquiries', handle((store, user, req) => {
+  const inquiry = {
+    name: cleanText(req.body.name, '稱呼', 50),
+    email: cleanText(req.body.email, '聯絡信箱', 100),
+    message: cleanText(req.body.message, '問題描述', 1000),
+  };
+  if (!auth.isEmail(inquiry.email)) throw fail(400, '請輸入有效 Email');
+  addItem(store, 'inquiries', inquiry);
+  return { delivered: true };
+}, 201));
+
+// --- 課程 ---
+app.get('/api/courses', handle((store, user, req) => {
+  const params = { ...req.query };
+  if (params.status) {
+    requireUser(user, ['teacher', 'admin']);
+    if (user.role === 'teacher') params.teacherId = user.id;
+  }
+  return filterCourses(store.list('courses'), params).map(teaching.hideUnits);
+}));
+
+app.get('/api/courses/:id', handle((store, user, req) => {
+  const course = findCourse(store, req.params.id);
+  const canPreview =
+    user?.role === 'admin' || (user?.role === 'teacher' && course.teacherId === user.id);
+  if (!isLive(course) && !canPreview) throw fail(404, '找不到課程');
+
+  const detail = store.list('courseDetails').find((item) => item.courseId === course.id);
+  const merged = teaching.withCourseUnits(
+    mergeCourseWithDetail(course, detail ?? buildDefaultCourseDetail(course)),
+    course
+  );
+  return { ...merged, reviews: [...learning.getCourseReviews(store, course.id), ...merged.reviews] };
+}));
+
+app.post('/api/recommend', handle((store, user, req) => {
   const { answers } = req.body;
-  if (!answers || !Array.isArray(answers) || answers.length === 0) {
-    return res.status(400).json({ message: '請提供測驗答案' });
+  if (!Array.isArray(answers) || !answers.length) throw fail(400, '請提供測驗答案');
+  return { courses: recommendCourses(store.list('courses'), answers) };
+}));
+
+// --- 購物車：未登入的訪客共用 userId 為 null 的購物車 ---
+function getCart(store, userId) {
+  return store
+    .list('cartItems')
+    .filter((item) => item.userId === userId)
+    .map(({ courseId, title, price }) => ({ id: courseId, title, price }));
+}
+
+function setCart(store, userId, items) {
+  const all = store.list('cartItems');
+  const kept = all.filter((item) => items.some(({ id }) => id === item.courseId));
+  const mine = items.map(
+    ({ id: courseId, title, price }) =>
+      kept.find((item) => item.userId === userId && item.courseId === courseId) ??
+      { userId, courseId, title, price }
+  );
+  store.save('cartItems', [...all.filter((item) => item.userId !== userId), ...mine]);
+  return { items };
+}
+
+app.get('/api/cart', handle((store, user) => ({ items: getCart(store, user?.id ?? null) })));
+
+app.post('/api/cart', handle((store, user, req) => {
+  if (!req.body.courseId) throw fail(400, '請提供課程 ID');
+  const course = findCourse(store, req.body.courseId);
+  if (!isLive(course)) throw fail(404, '找不到課程');
+
+  const items = getCart(store, user?.id ?? null);
+  if (items.some((item) => item.id === course.id)) throw fail(409, '此課程已在購物車中');
+  if (items.length >= CART_MAX) throw fail(400, '購物車已達上限');
+  return setCart(store, user?.id ?? null, [
+    ...items,
+    { id: course.id, title: course.title, price: course.price },
+  ]);
+}));
+
+app.delete('/api/cart/:courseId', handle((store, user, req) => {
+  const userId = user?.id ?? null;
+  const items = getCart(store, userId).filter((item) => item.id !== Number(req.params.courseId));
+  return setCart(store, userId, items);
+}));
+
+app.delete('/api/cart', handle((store, user) => setCart(store, user?.id ?? null, [])));
+
+app.post('/api/cart/merge-guest', handle((store, user) => {
+  requireUser(user);
+  const items = getCart(store, user.id);
+  const added = getCart(store, null).filter((guest) => !items.some(({ id }) => id === guest.id));
+  setCart(store, null, []);
+  return setCart(store, user.id, [...items, ...added].slice(0, CART_MAX));
+}));
+
+// --- 會員 ---
+function buildProfile(store, userId) {
+  return auth.buildProfileResponse(
+    store.list('users').find((item) => item.id === userId),
+    store.getProfile(userId),
+    store.list('orders').filter((order) => order.userId === userId)
+  );
+}
+
+app.get('/api/profile', handle((store, user) => buildProfile(store, requireUser(user).id)));
+
+app.patch('/api/settings/profile', handle((store, user, req) => {
+  auth.updateProfile(store, user, req.body);
+  return buildProfile(store, user.id);
+}));
+
+app.patch('/api/settings/password', handle((store, user, req) =>
+  auth.changePassword(store, user, req.body)));
+
+app.post('/api/likeGoods', handle((store, user, req) => {
+  requireUser(user);
+  if (!req.body.courseId) throw fail(400, '請提供課程 ID');
+  const { id: courseId, title, image, tag, level } = findCourse(store, req.body.courseId);
+  const profile = store.getProfile(user.id);
+  if (profile.savedCourses.some((item) => item.courseId === courseId)) {
+    throw fail(409, '此課程已在收藏中');
   }
-  res.json({ courses: recommendCourses(db.get('courses').value(), answers) });
-});
+  const savedCourses = [...profile.savedCourses, { courseId, title, image, tag, level }];
+  store.saveProfile({ ...profile, savedCourses });
+  return { savedCourses };
+}, 201));
 
-app.get('/api/cart', (req, res) => {
-  res.json({ items: getCartItems(req) });
-});
-
-app.post('/api/cart', (req, res) => {
-  const { courseId } = req.body;
-  if (!courseId) {
-    return res.status(400).json({ message: '請提供課程 ID' });
-  }
-
-  const course = db.get('courses').find({ id: Number(courseId) }).value();
-  if (!course || !isLive(course)) {
-    return res.status(404).json({ message: '找不到課程' });
-  }
-
-  const items = getCartItems(req);
-  if (items.some((item) => item.id === course.id)) {
-    return res.status(409).json({ message: '此課程已在購物車中' });
-  }
-  if (items.length >= CART_MAX) {
-    return res.status(400).json({ message: '購物車已達上限' });
-  }
-
-  const next = [...items, { id: course.id, title: course.title, price: course.price }];
-  saveCartItems(req, next);
-  res.json({ items: next });
-});
-
-app.delete('/api/cart/:courseId', (req, res) => {
-  const next = getCartItems(req).filter((item) => item.id !== Number(req.params.courseId));
-  saveCartItems(req, next);
-  res.json({ items: next });
-});
-
-app.delete('/api/cart', (req, res) => {
-  saveCartItems(req, []);
-  res.json({ items: [] });
-});
-
-app.post('/api/cart/merge-guest', (req, res) => {
-  const userId = requireAuth(req, res);
-  if (!userId) return;
-
-  const guestItems = db.get('carts').find({ key: 'guest' }).value()?.items || [];
-  const userKey = `user_${userId}`;
-
-  if (!guestItems.length) {
-    return res.json({ items: getCartItems(req) });
-  }
-
-  const userItems = db.get('carts').find({ key: userKey }).value()?.items || [];
-  const merged = [...userItems];
-
-  for (const item of guestItems) {
-    if (merged.length >= 3) break;
-    if (!merged.some((i) => i.id === item.id)) merged.push(item);
-  }
-
-  saveCartItemsByKey(userKey, merged);
-  saveCartItemsByKey('guest', []);
-  res.json({ items: merged });
-});
-
-app.get('/api/profile', (req, res) => {
-  const userId = requireAuth(req, res);
-  if (!userId) return;
-
-  const user = db.get('users').find({ id: userId }).value();
-  const profile = getUserProfile(userId);
-  if (!user || !profile) {
-    return res.status(404).json({ message: '找不到個人資料' });
-  }
-
-  res.json(auth.buildProfileResponse(user, profile, getUserOrders(userId)));
-});
-
-app.post('/api/likeGoods', (req, res) => {
-  const userId = requireAuth(req, res);
-  if (!userId) return;
-
-  const { courseId } = req.body;
-  if (!courseId) {
-    return res.status(400).json({ message: '請提供課程 ID' });
-  }
-
-  const course = db.get('courses').find({ id: Number(courseId) }).value();
-  if (!course) {
-    return res.status(404).json({ message: '找不到課程' });
-  }
-
-  const profile = getUserProfile(userId);
-  if (profile.savedCourses.some((item) => item.courseId === course.id)) {
-    return res.status(409).json({ message: '此課程已在收藏中' });
-  }
-
-  const savedCourses = [
-    ...profile.savedCourses,
-    {
-      courseId: course.id,
-      title: course.title,
-      image: course.image,
-      tag: course.tag,
-      level: course.level,
-    },
-  ];
-
-  saveSavedCourses(userId, savedCourses);
-  res.status(201).json({ savedCourses });
-});
-
-app.delete('/api/likeGoods/:courseId', (req, res) => {
-  const userId = requireAuth(req, res);
-  if (!userId) return;
-
-  const profile = getUserProfile(userId);
+app.delete('/api/likeGoods/:courseId', handle((store, user, req) => {
+  requireUser(user);
+  const profile = store.getProfile(user.id);
   const savedCourses = profile.savedCourses.filter(
     (item) => item.courseId !== Number(req.params.courseId)
   );
-
-  saveSavedCourses(userId, savedCourses);
-  res.json({ savedCourses });
-});
-
-app.post('/api/purchase', (req, res) => {
-  const userId = requireAuth(req, res);
-  if (!userId) return;
-
-  const items = getCartItems(req);
-  if (!items.length) {
-    return res.status(400).json({ message: '購物車是空的' });
-  }
-
-  let paymentMethod;
-  try {
-    paymentMethod = platform.findPaymentMethod(store, req.body.paymentMethodId).name;
-  } catch (error) {
-    return res.status(error.status).json({ message: error.message });
-  }
-
-  const createdOrders = items.map((item) => {
-    const course = db.get('courses').find({ id: item.id }).value();
-    const order = {
-      id: generateOrderId(),
-      userId,
-      courseId: item.id,
-      title: course?.title || item.title,
-      price: item.price,
-      status: 'completed',
-      paymentMethod,
-      date: new Date().toISOString().slice(0, 10),
-    };
-    db.get('orders').push(order).write();
-    if (course) addMyCourse(userId, course);
-    return order;
-  });
-
-  saveCartItems(req, []);
-  res.status(201).json({ orders: createdOrders });
-});
-
-app.get('/api/purchaseHistory', (req, res) => {
-  const userId = requireAuth(req, res);
-  if (!userId) return;
-  res.json(getUserOrders(userId));
-});
-
-app.get('/api/purchaseHistory/:id', (req, res) => {
-  const userId = requireAuth(req, res);
-  if (!userId) return;
-
-  const order = db.get('orders').find({ id: req.params.id, userId }).value();
-  if (!order) {
-    return res.status(404).json({ message: '找不到訂單' });
-  }
-  res.json(order);
-});
-
-app.patch('/api/purchaseHistory/:id', (req, res) => {
-  const userId = requireAuth(req, res);
-  if (!userId) return;
-
-  const { status } = req.body;
-  if (!status) {
-    return res.status(400).json({ message: '請提供訂單狀態' });
-  }
-
-  const order = db.get('orders').find({ id: req.params.id, userId }).value();
-  if (!order) {
-    return res.status(404).json({ message: '找不到訂單' });
-  }
-
-  db.get('orders').find({ id: req.params.id }).assign({ status }).write();
-  res.json({ ...order, status });
-});
-
-// 客服來信含個人資料，存在不進版控的檔案，不放進會公開的 db.json
-app.post('/api/inquiries', (req, res) => {
-  const [name, email, message] = ['name', 'email', 'message'].map((key) =>
-    typeof req.body[key] === 'string' ? req.body[key].trim() : ''
-  );
-  if (!name || !email || !message) {
-    return res.status(400).json({ message: '請填寫稱呼、聯絡信箱與問題描述' });
-  }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return res.status(400).json({ message: '請輸入有效 Email' });
-  }
-  if (name.length > 50 || message.length > 1000) {
-    return res.status(400).json({ message: '內容過長' });
-  }
-  const inquiry = { name, email, message, createdAt: new Date().toISOString() };
-  fs.appendFileSync(INQUIRIES_FILE, `${JSON.stringify(inquiry)}\n`);
-  res.status(201).json({ delivered: true });
-});
-
-app.get('/api/popularSearches', (req, res) => {
-  const items = db.get('popularSearches').value();
-  res.json(items.map((item) => (typeof item === 'string' ? item : item.term)));
-});
-
-app.get(['/api', '/api/'], (req, res) => {
-  res.json({
-    message: 'Triangle Light Mock API',
-    docs: `http://localhost:${PORT}/docs`,
-    endpoints: {
-      courses: '/api/courses',
-      profile: '/api/profile',
-      cart: '/api/cart',
-      purchase: 'POST /api/purchase',
-      purchaseHistory: '/api/purchaseHistory',
-      likeGoods: 'POST /api/likeGoods',
-    },
-  });
-});
-
-app.get('/api/courses/:id', (req, res) => {
-  const id = Number(req.params.id);
-  const course = db.get('courses').find({ id }).value();
-  if (!course) {
-    return res.status(404).json({ message: '找不到課程' });
-  }
-  const user = getUser(req);
-  const isOwner = user?.role === 'teacher' && course.teacherId === user.id;
-  const isAdmin = user?.role === 'admin';
-  if (!isLive(course) && !isOwner && !isAdmin) {
-    return res.status(404).json({ message: '找不到課程' });
-  }
-
-  const detail = db.get('courseDetails').find({ courseId: id }).value();
-  const merged = teaching.withCourseUnits(mergeCourseWithDetail(course, detail), course);
-  res.json({
-    ...merged,
-    reviews: [...learning.getCourseReviews(store, id), ...merged.reviews],
-  });
-});
-
-app.get('/api/courses', (req, res) => {
-  const { q, status } = req.query;
-  let courses = db.get('courses').value();
-  const user = getUser(req);
-
-  if (status) {
-    if (user?.role !== 'teacher' && user?.role !== 'admin') {
-      return res.status(403).json({ message: '權限不足' });
-    }
-    courses = courses.filter((c) => c.status === status);
-    if (user?.role === 'teacher') {
-      courses = courses.filter((c) => c.teacherId === user.id);
-    }
-  } else {
-    courses = courses.filter((c) => isLive(c));
-  }
-
-  if (q) {
-    const keyword = String(q).toLowerCase();
-    courses = courses.filter(
-      (course) =>
-        course.title.toLowerCase().includes(keyword) ||
-        course.author.toLowerCase().includes(keyword) ||
-        course.dept.toLowerCase().includes(keyword)
-    );
-  }
-  res.json(courses.map(teaching.hideUnits));
-});
-
-// --- Learning ---
-app.get('/api/learning/:courseId', handle((user, req) =>
-  learning.getLearning(store, user, req.params.courseId)));
-
-app.post('/api/learning/:courseId/progress', handle((user, req) =>
-  learning.saveProgress(store, user, req.params.courseId, req.body)));
-
-app.put('/api/learning/:courseId/review', handle((user, req) =>
-  learning.saveReview(store, user, req.params.courseId, req.body)));
-
-app.get('/api/learning/:courseId/discussions', handle((user, req) =>
-  learning.getDiscussions(store, user, req.params.courseId)));
-
-app.post('/api/learning/:courseId/discussions', handle((user, req) =>
-  learning.createDiscussion(store, user, req.params.courseId, req.body), 201));
-
-app.post('/api/learning/:courseId/discussions/:discussionId/replies', handle((user, req) =>
-  learning.addReply(store, user, req.params.courseId, req.params.discussionId, req.body), 201));
-
-// --- Notifications ---
-app.get('/api/notifications', (req, res) => {
-  const userId = requireAuth(req, res);
-  if (!userId) return;
-  const items = db.get('notifications').filter({ userId }).value() ?? [];
-  res.json(items.sort((a, b) => b.id - a.id));
-});
-
-app.patch('/api/notifications/:id/read', (req, res) => {
-  const userId = requireAuth(req, res);
-  if (!userId) return;
-  const notification = db
-    .get('notifications')
-    .find({ id: Number(req.params.id), userId })
-    .value();
-  if (!notification) return res.status(404).json({ message: '找不到通知' });
-  db.get('notifications').find({ id: notification.id }).assign({ read: true }).write();
-  res.json({ ...notification, read: true });
-});
-
-app.patch('/api/notifications/read-all', (req, res) => {
-  const userId = requireAuth(req, res);
-  if (!userId) return;
-  const items = db.get('notifications').filter({ userId }).value() ?? [];
-  items.forEach((n) => {
-    db.get('notifications').find({ id: n.id }).assign({ read: true }).write();
-  });
-  res.json({ message: '已全部標為已讀' });
-});
-
-// --- Settings ---
-app.patch('/api/settings/profile', handle((user, req) => {
-  auth.updateProfile(store, user, req.body);
-  return auth.buildProfileResponse(getUser(req), getUserProfile(user.id), getUserOrders(user.id));
+  store.saveProfile({ ...profile, savedCourses });
+  return { savedCourses };
 }));
 
-app.patch('/api/settings/password', (req, res) => {
-  const userId = requireAuth(req, res);
-  if (!userId) return;
-  const { currentPassword, newPassword, confirmPassword } = req.body;
-  if (!currentPassword || !newPassword || !confirmPassword) {
-    return res.status(400).json({ message: '請填寫完整資訊' });
-  }
-  if (newPassword !== confirmPassword) {
-    return res.status(400).json({ message: '兩次密碼不一致' });
-  }
-  const user = db.get('users').find({ id: userId }).value();
-  if (user.password !== currentPassword) {
-    return res.status(401).json({ message: '目前密碼錯誤' });
-  }
-  db.get('users').find({ id: userId }).assign({ password: newPassword }).write();
-  res.json({ message: '密碼更新成功' });
-});
+// --- 購買 ---
+app.post('/api/purchase', handle((store, user, req) => {
+  requireUser(user);
+  const items = getCart(store, user.id);
+  if (!items.length) throw fail(400, '購物車是空的');
 
-// --- Teacher ---
-app.get('/api/teacher/courses', (req, res) => {
-  const user = requireRole(req, res, ['teacher']);
-  if (!user) return;
-  const courses = db.get('courses').filter({ teacherId: user.id }).value();
-  res.json(courses.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)));
-});
+  const paymentMethod = platform.findPaymentMethod(store, req.body.paymentMethodId).name;
+  const orders = items.map((item) => ({
+    id: generateOrderId(),
+    userId: user.id,
+    courseId: item.id,
+    title: item.title,
+    price: item.price,
+    status: 'completed',
+    paymentMethod,
+    date: timestamp().slice(0, 10),
+  }));
+  store.save('orders', [...store.list('orders'), ...orders]);
 
-app.post('/api/teacher/courses', handle((user, req) =>
+  const profile = store.getProfile(user.id);
+  const added = items
+    .filter((item) => !profile.myCourses.some(({ courseId }) => courseId === item.id))
+    .map((item) => ({
+      courseId: item.id,
+      title: item.title,
+      image: findCourse(store, item.id).image,
+      progress: 0,
+      completedLessons: [],
+      lastStudy: timestamp(),
+    }));
+  store.saveProfile({ ...profile, myCourses: [...profile.myCourses, ...added] });
+  setCart(store, user.id, []);
+  return { orders };
+}, 201));
+
+function findOwnOrder(store, user, id) {
+  requireUser(user);
+  const order = findOrder(store, id);
+  if (order.userId !== user.id) throw fail(404, '找不到訂單');
+  return order;
+}
+
+app.get('/api/purchaseHistory', handle((store, user) => {
+  requireUser(user);
+  return store.list('orders').filter((order) => order.userId === user.id);
+}));
+
+app.get('/api/purchaseHistory/:id', handle((store, user, req) =>
+  findOwnOrder(store, user, req.params.id)));
+
+app.patch('/api/purchaseHistory/:id', handle((store, user, req) => {
+  const order = findOwnOrder(store, user, req.params.id);
+  if (req.body.status !== 'refunded') throw fail(400, '只能申請退款');
+  return setOrderStatus(store, order, req.body.status);
+}));
+
+// --- 學習 ---
+app.get('/api/learning/:courseId', handle((store, user, req) =>
+  learning.getLearning(store, user, req.params.courseId)));
+
+app.post('/api/learning/:courseId/progress', handle((store, user, req) =>
+  learning.saveProgress(store, user, req.params.courseId, req.body)));
+
+app.put('/api/learning/:courseId/review', handle((store, user, req) =>
+  learning.saveReview(store, user, req.params.courseId, req.body)));
+
+app.get('/api/learning/:courseId/discussions', handle((store, user, req) =>
+  learning.getDiscussions(store, user, req.params.courseId)));
+
+app.post('/api/learning/:courseId/discussions', handle((store, user, req) =>
+  learning.createDiscussion(store, user, req.params.courseId, req.body), 201));
+
+app.post('/api/learning/:courseId/discussions/:discussionId/replies', handle((store, user, req) =>
+  learning.addReply(store, user, req.params.courseId, req.params.discussionId, req.body), 201));
+
+// --- 通知 ---
+app.get('/api/notifications', handle((store, user) => {
+  requireUser(user);
+  return store
+    .list('notifications')
+    .filter((item) => item.userId === user.id)
+    .sort((a, b) => b.id - a.id);
+}));
+
+app.patch('/api/notifications/read-all', handle((store, user) => {
+  requireUser(user);
+  store.save(
+    'notifications',
+    store
+      .list('notifications')
+      .map((item) => (item.userId === user.id && !item.read ? { ...item, read: true } : item))
+  );
+  return { message: '已全部標為已讀' };
+}));
+
+app.patch('/api/notifications/:id/read', handle((store, user, req) => {
+  requireUser(user);
+  const notification = store
+    .list('notifications')
+    .find((item) => item.id === Number(req.params.id) && item.userId === user.id);
+  if (!notification) throw fail(404, '找不到通知');
+  return replaceItem(store, 'notifications', { ...notification, read: true });
+}));
+
+// --- 老師 ---
+app.get('/api/teacher/courses', handle((store, user) => {
+  requireUser(user, ['teacher']);
+  return store.list('courses').filter((item) => item.teacherId === user.id).sort(newestFirst);
+}));
+
+app.post('/api/teacher/courses', handle((store, user, req) =>
   teaching.createCourse(store, user, req.body), 201));
 
-app.patch('/api/teacher/courses/:id', handle((user, req) =>
+app.patch('/api/teacher/courses/:id', handle((store, user, req) =>
   teaching.updateCourse(store, user, req.params.id, req.body)));
 
-app.post('/api/teacher/courses/:id/submit', handle((user, req) =>
+app.post('/api/teacher/courses/:id/submit', handle((store, user, req) =>
   teaching.submitCourse(store, user, req.params.id)));
 
-app.get('/api/teacher/courses/:id/reviews', handle((user, req) =>
+app.get('/api/teacher/courses/:id/reviews', handle((store, user, req) =>
   teaching.getReviewSummary(store, user, req.params.id)));
+
+app.get('/api/teacher/courses/:id/students', handle((store, user, req) => {
+  requireUser(user, ['teacher']);
+  const course = findCourse(store, req.params.id);
+  if (course.teacherId !== user.id) throw fail(404, '找不到課程');
+  return store
+    .list('orders')
+    .filter((order) => order.courseId === course.id && order.status === 'completed')
+    .map((order) => {
+      const profile = store.getProfile(order.userId);
+      const myCourse = profile.myCourses.find((item) => item.courseId === course.id);
+      return {
+        userId: order.userId,
+        name: store.list('users').find((item) => item.id === order.userId).name,
+        email: profile.email,
+        progress: myCourse?.progress ?? 0,
+        lastStudy: myCourse?.lastStudy ?? null,
+        purchasedAt: order.date,
+      };
+    });
+}));
 
 const VIDEO_EXTENSIONS = { 'video/mp4': 'mp4', 'video/webm': 'webm' };
 
+async function requireTeacher(req, res, next) {
+  try {
+    await withStore((store) => requireUser(getUser(store, req), ['teacher']), { readOnly: true });
+    next();
+  } catch (error) {
+    next(error);
+  }
+}
+
 app.post(
   '/api/media',
-  (req, res, next) => {
-    if (requireRole(req, res, ['teacher'])) next();
-  },
+  requireTeacher,
   express.raw({ type: Object.keys(VIDEO_EXTENSIONS), limit: '200mb' }),
   (req, res) => {
     if (!Buffer.isBuffer(req.body) || !req.body.length) {
@@ -600,164 +430,119 @@ app.post(
 
 app.use('/api/media', express.static(UPLOADS_DIR));
 
-app.get('/api/teacher/courses/:id/students', (req, res) => {
-  const user = requireRole(req, res, ['teacher']);
-  if (!user) return;
-  const course = db
-    .get('courses')
-    .find({ id: Number(req.params.id), teacherId: user.id })
-    .value();
-  if (!course) return res.status(404).json({ message: '找不到課程' });
+// --- 管理員 ---
+app.get('/api/admin/stats', handle((store, user) => {
+  requireUser(user, ['admin']);
+  return computeAdminStats(store.list('orders'), store.list('platformStats')[0]);
+}));
 
-  const orders = db
-    .get('orders')
-    .filter({ courseId: course.id, status: 'completed' })
-    .value();
-  const students = orders.map((order) => {
-    const student = db.get('users').find({ id: order.userId }).value();
-    const profile = getUserProfile(order.userId);
-    const myCourse = profile?.myCourses?.find((c) => c.courseId === course.id);
-    return {
-      userId: order.userId,
-      name: student?.name ?? '未知',
-      email: profile?.email ?? '',
-      progress: myCourse?.progress ?? 0,
-      lastStudy: myCourse?.lastStudy ?? null,
-      purchasedAt: order.date,
-    };
-  });
-  res.json(students);
-});
-
-// --- Admin ---
-app.get('/api/admin/stats', (req, res) => {
-  const user = requireRole(req, res, ['admin']);
-  if (!user) return;
-  const orders = db.get('orders').value();
-  const platformStats = db.get('platformStats').value() ?? {};
-  res.json(computeAdminStats(orders, platformStats));
-});
-
-app.get('/api/admin/courses', (req, res) => {
-  const user = requireRole(req, res, ['admin']);
-  if (!user) return;
+app.get('/api/admin/courses', handle((store, user, req) => {
+  requireUser(user, ['admin']);
   const { status } = req.query;
-  let courses = db.get('courses').value();
-  if (status) courses = courses.filter((c) => c.status === status);
-  res.json(courses.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)));
-});
+  return store
+    .list('courses')
+    .filter((course) => !status || course.status === status)
+    .sort(newestFirst);
+}));
 
-app.patch('/api/admin/courses/:id/review', handle((user, req) =>
+app.patch('/api/admin/courses/:id/review', handle((store, user, req) =>
   platform.reviewCourse(store, user, req.params.id, req.body)));
 
-app.patch('/api/admin/courses/:id/listing', handle((user, req) =>
+app.patch('/api/admin/courses/:id/listing', handle((store, user, req) =>
   platform.updateListing(store, user, req.params.id, req.body)));
 
-app.get('/api/admin/orders', (req, res) => {
-  const user = requireRole(req, res, ['admin']);
-  if (!user) return;
-  const orders = db.get('orders').value().sort((a, b) => b.date.localeCompare(a.date));
-  res.json(orders);
-});
+app.get('/api/admin/orders', handle((store, user) => {
+  requireUser(user, ['admin']);
+  return [...store.list('orders')].sort((a, b) => b.date.localeCompare(a.date));
+}));
 
-app.patch('/api/admin/orders/:id', (req, res) => {
-  const user = requireRole(req, res, ['admin']);
-  if (!user) return;
-  const { status } = req.body;
-  if (!status) return res.status(400).json({ message: '請提供訂單狀態' });
-  const order = db.get('orders').find({ id: req.params.id }).value();
-  if (!order) return res.status(404).json({ message: '找不到訂單' });
-  db.get('orders').find({ id: order.id }).assign({ status }).write();
-  res.json({ ...order, status });
-});
+app.patch('/api/admin/orders/:id', handle((store, user, req) => {
+  requireUser(user, ['admin']);
+  return setOrderStatus(store, findOrder(store, req.params.id), req.body.status);
+}));
 
-app.get('/api/admin/users', (req, res) => {
-  const user = requireRole(req, res, ['admin']);
-  if (!user) return;
-  const users = db.get('users').value().map(({ password, ...rest }) => rest);
-  res.json(users);
-});
+const withoutPassword = ({ password: _password, ...user }) => user;
 
-app.patch('/api/admin/users/:id', (req, res) => {
-  const user = requireRole(req, res, ['admin']);
-  if (!user) return;
-  const target = db.get('users').find({ id: Number(req.params.id) }).value();
-  if (!target) return res.status(404).json({ message: '找不到使用者' });
-  const { role, name } = req.body;
-  const updates = {};
-  if (role) updates.role = role;
-  if (name) updates.name = name;
-  db.get('users').find({ id: target.id }).assign(updates).write();
-  const { password, ...safeUser } = { ...target, ...updates };
-  res.json(safeUser);
-});
+app.get('/api/admin/users', handle((store, user) => {
+  requireUser(user, ['admin']);
+  return store.list('users').map(withoutPassword);
+}));
 
-app.get('/api/tags', handle(() =>
-  platform.getTags(store)));
+app.patch('/api/admin/users/:id', handle((store, user, req) => {
+  requireUser(user, ['admin']);
+  const target = store.list('users').find((item) => item.id === Number(req.params.id));
+  if (!target) throw fail(404, '找不到使用者');
+  const { role = target.role, name = target.name } = req.body;
+  if (!ROLES.includes(role)) throw fail(400, '角色不正確');
+  const updated = { ...target, role, name: cleanText(name, '姓名', 50) };
+  return withoutPassword(replaceItem(store, 'users', updated));
+}));
 
-app.post('/api/admin/tags', handle((user, req) =>
+app.post('/api/admin/tags', handle((store, user, req) =>
   platform.createTag(store, user, req.body), 201));
 
-app.patch('/api/admin/tags/:id', handle((user, req) =>
+app.patch('/api/admin/tags/:id', handle((store, user, req) =>
   platform.updateTag(store, user, req.params.id, req.body)));
 
-app.delete('/api/admin/tags/:id', handle((user, req) =>
+app.delete('/api/admin/tags/:id', handle((store, user, req) =>
   platform.deleteTag(store, user, req.params.id)));
 
-app.get('/api/admin/announcements', handle((user) =>
+app.get('/api/admin/announcements', handle((store, user) =>
   platform.getAnnouncements(store, user)));
 
-app.post('/api/admin/announcements', handle((user, req) =>
+app.post('/api/admin/announcements', handle((store, user, req) =>
   platform.createAnnouncement(store, user, req.body), 201));
 
-app.patch('/api/admin/announcements/:id', handle((user, req) =>
+app.patch('/api/admin/announcements/:id', handle((store, user, req) =>
   platform.updateAnnouncement(store, user, req.params.id, req.body)));
 
-app.post('/api/admin/announcements/:id/publish', handle((user, req) =>
+app.post('/api/admin/announcements/:id/publish', handle((store, user, req) =>
   platform.publishAnnouncement(store, user, req.params.id)));
 
-app.delete('/api/admin/announcements/:id', handle((user, req) =>
+app.delete('/api/admin/announcements/:id', handle((store, user, req) =>
   platform.deleteAnnouncement(store, user, req.params.id)));
 
-app.get('/api/payment-methods', handle(() =>
-  platform.getPaymentMethods(store)));
-
-app.get('/api/admin/payment-methods', handle((user) =>
+app.get('/api/admin/payment-methods', handle((store, user) =>
   platform.getAllPaymentMethods(store, user)));
 
-app.patch('/api/admin/payment-methods/:id', handle((user, req) =>
+app.patch('/api/admin/payment-methods/:id', handle((store, user, req) =>
   platform.updatePaymentMethod(store, user, req.params.id, req.body)));
 
-app.get('/api/active-ads', handle(() =>
-  platform.getActiveAds(store)));
+app.get('/api/admin/ads', handle((store, user) => platform.getAllAds(store, user)));
 
-app.get('/api/admin/ads', handle((user) =>
-  platform.getAllAds(store, user)));
-
-app.post('/api/admin/ads', handle((user, req) =>
+app.post('/api/admin/ads', handle((store, user, req) =>
   platform.createAd(store, user, req.body), 201));
 
-app.patch('/api/admin/ads/:id', handle((user, req) =>
+app.patch('/api/admin/ads/:id', handle((store, user, req) =>
   platform.updateAd(store, user, req.params.id, req.body)));
 
-app.delete('/api/admin/ads/:id', handle((user, req) =>
+app.delete('/api/admin/ads/:id', handle((store, user, req) =>
   platform.deleteAd(store, user, req.params.id)));
 
-// 這些資料只能經由上面的路由存取，不開放 json-server 的預設讀寫
-app.use(
-  ['users', 'userProfiles', 'reviews', 'discussions', 'announcements', 'paymentMethods', 'tags'].map(
-    (name) => `/api/${name}`
-  ),
-  (req, res) => res.status(404).json({ message: '找不到資源' })
-);
+app.use('/api', (req, res) => res.status(404).json({ message: '找不到資源' }));
 
-app.use('/api', router);
+app.get('/', (req, res) => res.redirect('/docs'));
 
-app.get('/', (req, res) => {
-  res.redirect('/docs');
+// Express 以四個參數辨識錯誤處理函式
+app.use((error, req, res, _next) => {
+  if (error.status) return res.status(error.status).json({ message: error.message });
+  // PostgreSQL 22、23 類錯誤：資料不符合欄位格式或限制
+  if (/^2[23]/.test(error.code)) {
+    console.error('[資料格式錯誤]', error.message);
+    return res.status(400).json({ message: '資料格式錯誤' });
+  }
+  console.error(error);
+  res.status(500).json({ message: '伺服器發生錯誤，請稍後再試' });
 });
 
+try {
+  if (await setupDatabase()) console.log('資料庫已建立，並寫入示範資料');
+} catch (error) {
+  console.error(`無法連線到資料庫，請先執行 npm run db:up\n${error.message || error.code}`);
+  process.exit(1);
+}
+
 app.listen(PORT, () => {
-  console.log(`Mock API Server: http://localhost:${PORT}/api`);
-  console.log(`Swagger UI:       http://localhost:${PORT}/docs`);
+  console.log(`API：       http://localhost:${PORT}/api`);
+  console.log(`Swagger UI：http://localhost:${PORT}/docs`);
 });

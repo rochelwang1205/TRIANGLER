@@ -1,0 +1,57 @@
+# docker compose up -d --build   啟動資料庫、API 與資料庫管理介面
+# 只開放給本機使用；帳號密碼是開發用的預設值，不可用於正式環境
+name: triangle
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: triangle
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-triangle_dev}
+      POSTGRES_DB: triangle
+    ports:
+      - '127.0.0.1:${DB_PORT:-5432}:5432'
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U triangle -d triangle']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    environment:
+      DATABASE_URL: postgres://triangle:${DB_PASSWORD:-triangle_dev}@db:5432/triangle
+      TZ: Asia/Taipei
+    ports:
+      - '127.0.0.1:3001:3001'
+    volumes:
+      - uploads:/app/server/uploads
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3001/api']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # 資料庫管理介面：http://localhost:8080
+  adminer:
+    image: adminer:5
+    # 只用 IPv4，避免 Docker 沒有開啟 IPv6 時無法啟動
+    command: ['php', '-S', '0.0.0.0:8080', '-t', '/var/www/html']
+    environment:
+      ADMINER_DEFAULT_SERVER: db
+    ports:
+      - '127.0.0.1:8080:8080'
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:
+  uploads:

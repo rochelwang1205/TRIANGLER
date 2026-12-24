@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createMemoryStore } from '@/test/memoryStore';
 import {
+  changePassword,
   login,
   register,
   requestPasswordReset,
@@ -10,7 +11,7 @@ import {
 } from './auth';
 import { isPastDate } from './common';
 
-const user = { id: 1, account: 'demo_user', password: 'oldpass', name: 'Demo', role: 'student' };
+const user = { id: 1, account: 'demo_user', password: 'hashed:oldpass', name: 'Demo', role: 'student' };
 const profile = { userId: 1, email: 'demo_user@triangle.com' };
 const newPassword = { password: 'newpass', confirmPassword: 'newpass' };
 const createStore = () =>
@@ -92,5 +93,17 @@ describe('updateProfile', () => {
     expect(store.getProfile(1)).toMatchObject({ email: 'a@b.co', birthday: '1999-05-05' });
     expect(() => updateProfile(store, user, { birthday: '2999-01-01' })).toThrow('生日');
     expect(() => updateProfile(store, user, { name: ' ' })).toThrow('請填寫姓名');
+  });
+});
+
+describe('changePassword', () => {
+  it('requires the current password and stores a hash', () => {
+    const store = createStore();
+    const data = { newPassword: 'newpass', confirmPassword: 'newpass' };
+    expect(() => changePassword(store, user, { ...data, currentPassword: 'wrong' })).toThrow(
+      '目前密碼錯誤'
+    );
+    changePassword(store, user, { ...data, currentPassword: 'oldpass' });
+    expect(store.list('users')[0].password).toBe('hashed:newpass');
   });
 });
