@@ -10,6 +10,7 @@ import {
 import { COURSE_STATUS_LABELS } from '@/features/courses/constants/courseStatus';
 import { IS_STATIC } from '@/lib/api/api';
 import ChapterFields from '../components/ChapterFields';
+import { ListSkeleton } from '@/components/Skeleton';
 import ImageField from '@/components/ImageField';
 import VideoField from '../components/VideoField';
 
@@ -23,7 +24,7 @@ export default function CourseEditor() {
   const isNew = id === 'new';
   const navigate = useNavigate();
   const { isTeacher } = useAuth();
-  const { data: courses } = useTeacherCourses({ enabled: isTeacher && !isNew });
+  const { data: courses, isPending, error: loadError } = useTeacherCourses({ enabled: isTeacher && !isNew });
   const createCourse = useCreateTeacherCourse();
   const updateCourse = useUpdateTeacherCourse();
   const submitCourse = useSubmitTeacherCourse();
@@ -125,6 +126,8 @@ export default function CourseEditor() {
           </p>
         )}
 
+        {!isNew && isPending && <ListSkeleton />}
+        {!isNew && !isPending && !existing && <p>{loadError?.message ?? '找不到這門課程'}</p>}
         {!canEdit && existing && <p>已上架課程無法直接編輯，請聯繫管理員。</p>}
 
         {canEdit && <form className="course-editor" onSubmit={handleSubmit}>

@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { prefersReducedMotion } from '@/lib/motion';
 
 function shouldSkipAnimation() {
-  return (
-    typeof IntersectionObserver === 'undefined' ||
-    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  );
+  return typeof IntersectionObserver === 'undefined' || prefersReducedMotion();
 }
 
 // 捲動到畫面內時淡入上移，只播放一次

@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { MdPause, MdPlayArrow } from 'react-icons/md';
+import { prefersReducedMotion } from '@/lib/motion';
 import bannerImg from '@/assets/optimized/illustration/img_home-banner-1-lg.webp';
 
 const slides = [
@@ -45,49 +47,38 @@ const FADE_MS = 400;
 
 export default function HeroCarousel() {
   const [current, setCurrent] = useState(0);
-  const [textVisible, setTextVisible] = useState(true);
-  const fadeTimer = useRef(null);
-  const currentRef = useRef(0);
-
-  currentRef.current = current;
+  const [target, setTarget] = useState(0);
+  const [playing, setPlaying] = useState(() => !prefersReducedMotion());
+  const [hovered, setHovered] = useState(false);
   const slide = slides[current];
 
-  const clearFadeTimer = () => {
-    if (fadeTimer.current) {
-      clearTimeout(fadeTimer.current);
-      fadeTimer.current = null;
-    }
-  };
-
-  const goTo = useCallback((index) => {
-    if (index === currentRef.current) return;
-    clearFadeTimer();
-    setTextVisible(false);
-    fadeTimer.current = setTimeout(() => {
-      setCurrent(index);
-      setTextVisible(true);
-      fadeTimer.current = null;
-    }, FADE_MS);
-  }, []);
-
+  // 文字先淡出，再換成目標的那一張
   useEffect(() => {
-    const id = setInterval(() => {
-      goTo((currentRef.current + 1) % slides.length);
-    }, AUTO_MS);
-    return () => {
-      clearInterval(id);
-      clearFadeTimer();
-    };
-  }, [goTo]);
+    if (target === current) return undefined;
+    const timer = setTimeout(() => setCurrent(target), FADE_MS);
+    return () => clearTimeout(timer);
+  }, [target, current]);
+
+  // 手動切換後 target 改變，重新計時
+  useEffect(() => {
+    if (!playing || hovered) return undefined;
+    const timer = setTimeout(() => setTarget((target + 1) % slides.length), AUTO_MS);
+    return () => clearTimeout(timer);
+  }, [playing, hovered, target]);
 
   return (
-    <section className="hero-carousel" style={{ backgroundColor: slide.bg }}>
+    <section
+      className="hero-carousel"
+      style={{ backgroundColor: slide.bg }}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+    >
       <div className="container hero-carousel__content">
         <div className="hero-carousel__image">
           <img src={bannerImg} alt="Triangle 學習" className="float-y" />
         </div>
         <div
-          className={`hero-carousel__text ${textVisible ? 'is-visible' : 'is-fading'}`}
+          className={`hero-carousel__text ${target === current ? 'is-visible' : 'is-fading'}`}
         >
           <h1>{slide.title}</h1>
           <p>{slide.desc}</p>
@@ -104,11 +95,20 @@ export default function HeroCarousel() {
           <button
             key={i}
             type="button"
-            className={`hero-carousel__dot ${i === current ? 'active' : ''}`}
-            onClick={() => goTo(i)}
+            className={`hero-carousel__dot ${i === target ? 'active' : ''}`}
+            onClick={() => setTarget(i)}
+            aria-current={i === target ? 'true' : undefined}
             aria-label={`第 ${i + 1} 張`}
           />
         ))}
+        <button
+          type="button"
+          className="hero-carousel__toggle"
+          onClick={() => setPlaying(!playing)}
+          aria-label={playing ? '暫停輪播' : '播放輪播'}
+        >
+          {playing ? <MdPause size={18} /> : <MdPlayArrow size={18} />}
+        </button>
       </div>
     </section>
   );

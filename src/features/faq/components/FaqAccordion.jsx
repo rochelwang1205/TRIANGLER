@@ -10,7 +10,12 @@ export default function FaqAccordion({ categories, defaultOpenId = null }) {
     <div className="faq-accordion">
       {categories.map((cat) => (
         <div key={cat.id} className={`faq-item ${openId === cat.id ? 'faq-item--open' : ''}`}>
-          <button type="button" className="faq-item__header" onClick={() => toggle(cat.id)}>
+          <button
+            type="button"
+            className="faq-item__header"
+            aria-expanded={openId === cat.id}
+            onClick={() => toggle(cat.id)}
+          >
             <span>{cat.title}</span>
             <MdExpandMore size={24} className="faq-item__icon" />
           </button>
