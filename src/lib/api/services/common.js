@@ -1,5 +1,6 @@
 // services 內是伺服器（server/server.js）與靜態模式（staticApi.js）共用的規則。
-// store 介面：list(name)、save(name, items)、getProfile(userId)、saveProfile(profile)
+// store 介面：list(name)、save(name, items)、getProfile(userId)、saveProfile(profile)、
+// getCourseDetail(course)、hashPassword(password)、verifyPassword(password, hash)
 
 export function fail(status, message) {
   const error = new Error(message);

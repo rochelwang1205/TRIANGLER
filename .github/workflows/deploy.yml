@@ -26,9 +26,22 @@ jobs:
           name: dist
           path: dist
 
+  # 用 Docker 啟動資料庫與 API，確認 schema、示範資料與主要流程
+  api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: docker compose up -d --build --wait db api
+      - run: npm run test:api
+      - if: failure()
+        run: docker compose logs
+
   # 合併到 main 後，把建置結果推到 gh-pages 分支（與 npm run deploy 相同）
   deploy:
-    needs: build
+    needs: [build, api]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:

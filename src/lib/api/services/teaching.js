@@ -1,6 +1,7 @@
 import { cleanText, fail, findCourse, nextId, notify, requireUser } from './common.js';
 import { getCourseReviews } from './learning.js';
 
+const MAX_PRICE = 1_000_000;
 const TEXT_FIELDS = ['title', 'tag', 'level', 'dept', 'courseType', 'description'];
 const IMAGE_URL = /^(\/images\/|data:image\/(jpeg|png|webp);base64,)/;
 const VIDEO_URL = /^(idb:|\/api\/media\/)[\w.-]+$/;
@@ -36,7 +37,9 @@ function cleanCourse(data) {
   if (values.title === '') throw fail(400, '請提供課程標題');
   if (data.price !== undefined) {
     const price = Number(data.price);
-    if (!Number.isFinite(price) || price < 0) throw fail(400, '價格格式錯誤');
+    if (!Number.isInteger(price) || price < 0 || price > MAX_PRICE) {
+      throw fail(400, '價格請填寫 0 以上的整數');
+    }
     values.price = price;
   }
   if (data.image !== undefined) {

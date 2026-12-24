@@ -10,6 +10,8 @@ export function createMemoryStore({ profiles = {}, details = {}, ...collections 
     saveProfile: (profile) => {
       profiles[profile.userId] = profile;
     },
+    hashPassword: (password) => `hashed:${password}`,
+    verifyPassword: (password, hash) => hash === `hashed:${password}`,
     getCourseDetail: (course) => details[course.id] ?? { units: [], reviews: [] },
   };
 }

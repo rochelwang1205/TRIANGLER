@@ -22,6 +22,10 @@ export function createDefaultProfile(userId, account) {
   };
 }
 
+export function isEmail(value) {
+  return EMAIL_PATTERN.test(value);
+}
+
 function toPublicUser(user) {
   return { id: user.id, account: user.account, name: user.name, role: user.role ?? 'student' };
 }
@@ -73,10 +77,10 @@ function updateUser(store, id, changes) {
 
 export function login(store, { account, password } = {}) {
   if (!account || !password) throw fail(400, '請提供帳號與密碼');
-  const user = store
-    .list('users')
-    .find((item) => item.account === account && item.password === password);
-  if (!user) throw fail(401, '帳號或密碼錯誤');
+  const user = store.list('users').find((item) => item.account === account);
+  if (!user?.password || !store.verifyPassword(password, user.password)) {
+    throw fail(401, '帳號或密碼錯誤');
+  }
   return buildAuthResponse(user);
 }
 
@@ -86,7 +90,7 @@ export function register(store, { account, password, confirmPassword, birthday }
   checkBirthday(birthday);
   if (store.list('users').some((item) => item.account === name)) throw fail(409, '帳號已存在');
 
-  const user = addUser(store, { account: name, password, name });
+  const user = addUser(store, { account: name, password: store.hashPassword(password), name });
   store.saveProfile({ ...store.getProfile(user.id), birthday });
   return buildAuthResponse(user);
 }
@@ -141,16 +145,27 @@ export function resetPassword(store, { token, password, confirmPassword } = {}, 
   const request = resets.find((item) => item.token === token && item.expiresAt > now);
   if (!request) throw fail(400, '連結已失效，請重新申請重設密碼');
 
-  updateUser(store, request.userId, { password });
+  updateUser(store, request.userId, { password: store.hashPassword(password) });
   store.save('passwordResets', resets.filter((item) => item !== request));
   return { message: '密碼重設成功' };
+}
+
+export function changePassword(store, user, { currentPassword, newPassword, confirmPassword } = {}) {
+  requireUser(user);
+  if (!currentPassword) throw fail(400, '請填寫完整資訊');
+  checkNewPassword(newPassword, confirmPassword);
+  if (!user.password || !store.verifyPassword(currentPassword, user.password)) {
+    throw fail(400, '目前密碼錯誤');
+  }
+  updateUser(store, user.id, { password: store.hashPassword(newPassword) });
+  return { message: '密碼更新成功' };
 }
 
 export function updateProfile(store, user, { name, email, birthday } = {}) {
   requireUser(user);
   const changes = {};
   if (email) {
-    if (!EMAIL_PATTERN.test(email)) throw fail(400, '請輸入有效 Email');
+    if (!isEmail(email)) throw fail(400, '請輸入有效 Email');
     changes.email = email;
   }
   if (birthday) {

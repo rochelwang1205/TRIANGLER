@@ -1,6 +1,7 @@
 import { recommendCourses } from '@/features/recommend/utils/recommendCourses';
 import { saveLocalMedia } from '@/lib/media/localMedia';
 import { isLive } from './services/common';
+import { filterCourses } from './services/catalog';
 import * as auth from './services/auth';
 import * as learning from './services/learning';
 import * as platform from './services/platform';
@@ -171,47 +172,6 @@ function getProfileForUser(db, userId) {
   return profiles[userId];
 }
 
-function filterCourses(courses, params = {}, options = {}) {
-  let result = [...courses];
-  const { includeUnpublished = false } = options;
-
-  if (!includeUnpublished && !params.status) {
-    result = result.filter((course) => isLive(course));
-  }
-  if (params.status) {
-    result = result.filter((course) => course.status === params.status);
-  }
-  if (params.teacherId) {
-    result = result.filter((course) => course.teacherId === Number(params.teacherId));
-  }
-
-  if (params.isHot !== undefined && params.isHot !== '') {
-    const isHot = params.isHot === true || params.isHot === 'true';
-    result = result.filter((course) => course.isHot === isHot);
-  }
-  if (params.dept) result = result.filter((course) => course.dept === params.dept);
-  if (params.tag) result = result.filter((course) => course.tag === params.tag);
-  if (params.q) {
-    const keyword = String(params.q).toLowerCase();
-    result = result.filter(
-      (course) =>
-        course.title.toLowerCase().includes(keyword) ||
-        course.author.toLowerCase().includes(keyword) ||
-        course.dept.toLowerCase().includes(keyword)
-    );
-  }
-  if (params._sort) {
-    const order = params._order === 'desc' ? -1 : 1;
-    result.sort((a, b) => {
-      if (a[params._sort] < b[params._sort]) return -order;
-      if (a[params._sort] > b[params._sort]) return order;
-      return 0;
-    });
-  }
-
-  return result;
-}
-
 function getMutableCourses(db) {
   const stored = localStorage.getItem(COURSES_KEY);
   if (stored) return JSON.parse(stored);
@@ -276,6 +236,9 @@ async function getStore() {
     },
     getProfile: (userId) => getProfileForUser(db, userId),
     saveProfile: (profile) => saveProfiles({ ...getProfiles(db), [profile.userId]: profile }),
+    // 靜態版的資料只在使用者自己的瀏覽器，密碼不加密
+    hashPassword: (password) => password,
+    verifyPassword: (password, saved) => password === saved,
     getCourseDetail: (course) =>
       db.courseDetails?.find((item) => item.courseId === course.id) ??
       buildDefaultCourseDetail(course),
@@ -665,21 +628,10 @@ export const staticApi = {
     return this.getProfile();
   },
 
-  async updatePassword({ currentPassword, newPassword, confirmPassword }) {
-    const user = requireUser();
-    if (!currentPassword || !newPassword || !confirmPassword) {
-      throw new Error('請填寫完整資訊');
-    }
-    if (newPassword !== confirmPassword) throw new Error('兩次密碼不一致');
-
-    const db = await loadDb();
-    const users = getUsers(db);
-    const index = users.findIndex((u) => u.id === user.id);
-    if (users[index].password !== currentPassword) throw new Error('目前密碼錯誤');
-
-    users[index] = { ...users[index], password: newPassword };
-    saveUsers(users);
-    return { message: '密碼更新成功' };
+  async updatePassword(data) {
+    const store = await getStore();
+    const { id } = requireUser();
+    return auth.changePassword(store, store.list('users').find((item) => item.id === id), data);
   },
 
   async getTeacherCourses() {

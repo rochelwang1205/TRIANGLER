@@ -36,7 +36,7 @@
 
 ## My process
 
-專案採 **feature-based 目錄結構**（`features/auth`、`courses`、`cart`、`teacher`、`admin` 等）搭配共用 `components/`、`lib/` 分層，API 層以 `static` / `server` 雙模式運作：本機開發可串接 json-server，GitHub Pages 部署則讀取靜態 `db.json` + localStorage。前端資料流使用 **TanStack React Query** 管理 server state，表單驗證以 **react-hook-form + Zod** 集中定義 schema，並以 **Vitest** 覆蓋核心 utils 與驗證邏輯。
+專案採 **feature-based 目錄結構**（`features/auth`、`courses`、`cart`、`teacher`、`admin` 等）搭配共用 `components/`、`lib/` 分層，API 層以 `static` / `server` 雙模式運作：本機可用 Docker 啟動 PostgreSQL 與 Express API，GitHub Pages 部署則讀取靜態 `db.json` + localStorage。前端資料流使用 **TanStack React Query** 管理 server state，表單驗證以 **react-hook-form + Zod** 集中定義 schema，並以 **Vitest** 覆蓋核心 utils 與驗證邏輯。
 
 ### Built with
 
@@ -47,7 +47,7 @@
 - react-icons
 
 **API & Mock Server**
-- Express + json-server（本機 mock API）
+- Express + PostgreSQL（Docker Compose）
 - OpenAPI 3.0（Swagger UI）
 - 靜態 API 模式（GitHub Pages 部署用）
 
@@ -87,6 +87,7 @@
 
 ### The following goals
 
+- ✅ 2026/12/24 PostgreSQL 資料庫（Docker）：29 張資料表，取代 json-server
 - ✅ 2026/12/22 登入註冊：快速登入示範、密碼重設信、生日欄位（1B）
 - ✅ 2026/12/22 管理員端：支付系統、標籤、平台通知、上架時間與標籤、首頁廣告（2B-3）
 - ✅ 2026/12/22 老師端：上傳封面與章節影片、回覆留言、查看課程評價（2C-3、2C-4）
@@ -115,10 +116,34 @@ GitHub Pages 使用 **static 模式**，不需額外後端或資料庫即可 dem
 npm run deploy   # build + 同步 db.json + 部署至 gh-pages
 ```
 
+### Database (Docker)
+
+需要先安裝 [Docker Desktop](https://www.docker.com/products/docker-desktop/)。
+
+```bash
+npm install
+npm run db:up     # 啟動 PostgreSQL 與 Adminer
+npm run dev:all   # 啟動前端與 API，第一次會自動建表並寫入示範資料
+```
+
+| 服務 | 網址 |
+|------|------|
+| 網站 | http://localhost:3000/TRIANGLER/ |
+| API 文件（Swagger） | http://localhost:3001/docs |
+| 資料庫管理（Adminer） | http://localhost:8080 |
+
+Adminer 登入：系統選 PostgreSQL，伺服器 `db`，帳號 `triangle`，密碼 `triangle_dev`，資料庫 `triangle`。
+
+- `npm run db:reset`：刪除所有資料，重建資料表與示範資料
+- `npm run db:down`：停止容器，資料會保留
+- `docker compose up -d --build`：連同 API 一起在 Docker 執行，再用 `npm run dev:server` 啟動前端
+
+資料表與關聯圖見 [docs/database.md](docs/database.md)。
+
 ### Course videos
 
 - static 模式：老師上傳的影片存在瀏覽器的 IndexedDB，只有同一台裝置看得到
-- server 模式：影片存在 `server/uploads/`（不進版控）
+- server 模式：影片存在 `server/uploads/`（不進版控）；API 在 Docker 執行時存在 `uploads` volume
 
 ### Images
 
@@ -136,9 +161,9 @@ npm run deploy   # build + 同步 db.json + 部署至 gh-pages
 ## run up in local commend
 - client (static API mode)
 `npm run dev`
-- client + server
+- client + API（需先執行 `npm run db:up`）
 `npm run dev:all`
-- mock API only
+- API only
 `npm run server`
 - deploy GitHub Pages
 `npm run deploy`
