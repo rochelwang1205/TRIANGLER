@@ -2,6 +2,8 @@
 
 ## Screenshot
 
+[![Triangle 首頁](docs/screenshot-home.jpg)](https://rochelwang1205.github.io/TRIANGLER/)
+
 
 ## Table of contents
 
